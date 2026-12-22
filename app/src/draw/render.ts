@@ -35,15 +35,23 @@ import {
   type Viewport,
 } from './types'
 
-/** Path2D is not cheap to build, and the string it is built from is cached anyway. */
-const pathCache = new Map<string, Path2D[]>()
+/*
+ * Path2D is not cheap to build, so it is kept beside the strings it is built
+ * from, and lives exactly as long as they do.
+ *
+ * This used to be its own map keyed on id and version, which nothing ever
+ * pruned: a pen stroke bumps its version on every frame it grows, so drawing
+ * one long line left a few hundred ever-longer paths behind it, and they piled
+ * up until the map hit eight thousand entries. Tied to the geometry's own
+ * arrays, the old paths are collected as soon as the geometry is replaced.
+ */
+const pathCache = new WeakMap<string[], Path2D[]>()
 
-function paths(key: string, ds: string[]): Path2D[] {
-  const hit = pathCache.get(key)
+function paths(ds: string[]): Path2D[] {
+  const hit = pathCache.get(ds)
   if (hit) return hit
   const built = ds.map((d) => new Path2D(d))
-  if (pathCache.size > 8000) pathCache.clear()
-  pathCache.set(key, built)
+  pathCache.set(ds, built)
   return built
 }
 
@@ -497,7 +505,6 @@ export function paintElement(
   onDark = false,
 ) {
   const g = geometryFor(el)
-  const key = `${el.id}:${el.version}`
 
   ctx.save()
   ctx.translate(el.x + el.w / 2, el.y + el.h / 2)
@@ -516,7 +523,7 @@ export function paintElement(
     ctx.globalCompositeOperation = 'destination-out'
     ctx.globalAlpha = 1
     ctx.fillStyle = '#000'
-    for (const p of paths(key, g.inkD)) ctx.fill(p)
+    for (const p of paths(g.inkD)) ctx.fill(p)
     ctx.restore()
     return
   }
@@ -526,7 +533,7 @@ export function paintElement(
     if (spec.blend === 'multiply') ctx.globalCompositeOperation = 'multiply'
     ctx.globalAlpha = el.opacity * spec.opacity
     ctx.fillStyle = el.stroke
-    for (const p of paths(key, g.inkD)) ctx.fill(p)
+    for (const p of paths(g.inkD)) ctx.fill(p)
     ctx.restore()
     return
   }
@@ -583,13 +590,13 @@ export function paintElement(
   if (g.fillD.length) {
     if (g.fillSolid) {
       ctx.fillStyle = el.fill
-      for (const p of paths(`${key}:f`, g.fillD)) ctx.fill(p)
+      for (const p of paths(g.fillD)) ctx.fill(p)
     } else {
       // hatching is drawn, not filled: thin strokes at the fill colour
       ctx.strokeStyle = el.fill
       ctx.lineWidth = Math.max(0.5, el.strokeWidth / 2)
       ctx.setLineDash([])
-      for (const p of paths(`${key}:f`, g.fillD)) ctx.stroke(p)
+      for (const p of paths(g.fillD)) ctx.stroke(p)
     }
   }
 
@@ -597,14 +604,14 @@ export function paintElement(
     ctx.strokeStyle = el.stroke
     ctx.lineWidth = el.strokeWidth
     ctx.setLineDash(el.strokeStyle === 'solid' ? [] : dashArray(el.strokeStyle, el.strokeWidth))
-    for (const p of paths(key, g.lineD)) ctx.stroke(p)
+    for (const p of paths(g.lineD)) ctx.stroke(p)
     ctx.setLineDash([])
   }
 
   // solid arrowheads: filled with the stroke colour, never dashed
   if (g.inkD.length) {
     ctx.fillStyle = el.stroke
-    for (const p of paths(`${key}:i`, g.inkD)) ctx.fill(p)
+    for (const p of paths(g.inkD)) ctx.fill(p)
   }
   ctx.restore()
 }

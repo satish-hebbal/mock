@@ -343,40 +343,50 @@ export async function toPng(
   canvas.height = Math.round(h * scale)
   const ctx = canvas.getContext('2d')!
 
-  const loaded: Record<string, CanvasImageSource> = {}
-  await Promise.all(
-    doc.elements
-      .filter((e): e is Extract<DrawElement, { kind: 'image' }> => e.kind === 'image')
-      .map(
-        (e) =>
-          new Promise<void>((res) => {
-            const url = images[e.assetId]
-            if (!url || loaded[e.assetId]) return res()
-            const img = new Image()
-            img.onload = () => {
-              loaded[e.assetId] = img
-              res()
-            }
-            img.onerror = () => res()
-            img.src = url
-          }),
-      ),
-  )
+  /*
+   * Full-size bitmaps, so the export is as sharp as the screenshots that went
+   * in, and closed the moment the PNG is encoded. As <img> elements they were
+   * only freed whenever garbage collection next came round, and on a page whose
+   * own heap is small that can be a long while: every export left a
+   * screenshot-sized decode of each image, plus the export canvas itself,
+   * sitting in memory long after the file was saved.
+   */
+  const loaded: Record<string, ImageBitmap> = {}
+  try {
+    const ids = new Set(
+      doc.elements.flatMap((e) => (e.kind === 'image' && images[e.assetId] ? [e.assetId] : [])),
+    )
+    await Promise.all(
+      [...ids].map(async (id) => {
+        try {
+          const blob = await (await fetch(images[id])).blob()
+          loaded[id] = await createImageBitmap(blob)
+        } catch {
+          /* an image that will not load is left out rather than failing the export */
+        }
+      }),
+    )
 
-  renderScene({
-    ctx,
-    width: w,
-    height: h,
-    viewport: { scrollX: -box.x + PAD, scrollY: -box.y + PAD, zoom: 1 },
-    doc,
-    images: { get: (id) => loaded[id] },
-    dark: !!opts.dark,
-    skipBackground: opts.transparent || doc.background === 'transparent',
-  })
+    renderScene({
+      ctx,
+      width: w,
+      height: h,
+      viewport: { scrollX: -box.x + PAD, scrollY: -box.y + PAD, zoom: 1 },
+      doc,
+      images: { get: (id) => loaded[id] },
+      dark: !!opts.dark,
+      skipBackground: opts.transparent || doc.background === 'transparent',
+    })
 
-  return await new Promise<Blob>((res, rej) =>
-    canvas.toBlob((b) => (b ? res(b) : rej(new Error('PNG encode failed'))), 'image/png'),
-  )
+    return await new Promise<Blob>((res, rej) =>
+      canvas.toBlob((b) => (b ? res(b) : rej(new Error('PNG encode failed'))), 'image/png'),
+    )
+  } finally {
+    for (const bmp of Object.values(loaded)) bmp.close()
+    // hands the canvas's backing store back now rather than at the next collection
+    canvas.width = 0
+    canvas.height = 0
+  }
 }
 
 /** Save it. */

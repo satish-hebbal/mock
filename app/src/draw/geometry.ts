@@ -42,7 +42,7 @@ export interface Geometry {
   polygon: Point[]
 }
 
-const cache = new Map<string, Geometry>()
+const cache = new Map<string, { version: number; g: Geometry }>()
 const CACHE_LIMIT = 4000
 
 /** roughjs's roughness scale for Excalidraw's three sloppiness steps. */
@@ -263,21 +263,30 @@ function build(el: DrawElement): Geometry {
   return g
 }
 
-/** The element's paths, generated once and kept until its version moves on. */
+/*
+ * The element's paths, generated once and kept until its version moves on.
+ *
+ * One entry per element, holding whichever version was last drawn.
+ *
+ * Keying on id and version together kept every version ever painted: a resize
+ * drag bumps the version on each frame, so one drag left a hundred outlines
+ * behind, and they only went when the cache overflowed. Undo and redo flip an
+ * element between two versions and rebuild it each time, which is a few
+ * milliseconds against holding every shape a session ever had.
+ */
 export function geometryFor(el: DrawElement): Geometry {
-  const key = `${el.id}:${el.version}`
-  const hit = cache.get(key)
-  if (hit) return hit
+  const hit = cache.get(el.id)
+  if (hit && hit.version === el.version) return hit.g
   const g = build(el)
   // crude but sufficient: a drawing big enough to hit this is re-generating a
   // handful of shapes per pan, which is cheaper than tracking exact liveness
-  if (cache.size > CACHE_LIMIT) cache.clear()
-  cache.set(key, g)
+  if (!hit && cache.size > CACHE_LIMIT) cache.clear()
+  cache.set(el.id, { version: el.version, g })
   return g
 }
 
 export function dropGeometry(el: DrawElement) {
-  cache.delete(`${el.id}:${el.version}`)
+  if (cache.get(el.id)?.version === el.version) cache.delete(el.id)
 }
 
 /*

@@ -49,7 +49,6 @@ import {
 const DOC_KEY = 'draw-current'
 const uid = () => crypto.randomUUID()
 const seed = () => Math.floor(Math.random() * 2 ** 31) || 1
-const clone = (d: DrawDoc): DrawDoc => JSON.parse(JSON.stringify(d)) as DrawDoc
 
 /**
  * Independent copies of `els`, moved by (dx, dy).
@@ -298,10 +297,22 @@ export const useDraw = create<DrawState>()(
     trayGauge: false,
     dialog: null,
 
+    /*
+     * History holds the documents themselves, not copies of them.
+     *
+     * Every change goes through immer, which never edits a document in place:
+     * it makes a new one that shares every element the change did not touch,
+     * and freezes the result. So the version on the undo stack can never be
+     * altered under it, and a hundred steps of a board with a hundred strokes
+     * hold each stroke once rather than a hundred times. Deep-copying each
+     * entry was what made a long session's memory climb into the hundreds of
+     * megabytes, since every pen stroke was re-copied on every later commit.
+     */
     commit: (label) => {
       if (coalesces(label)) return
+      const doc = get().doc
       set((s) => {
-        s.past.push(clone(s.doc))
+        s.past.push(doc)
         if (s.past.length > 100) s.past.shift()
         s.future = []
       })
@@ -309,10 +320,11 @@ export const useDraw = create<DrawState>()(
 
     undo: () => {
       endEditRun()
+      const doc = get().doc
       set((s) => {
         const prev = s.past.pop()
         if (!prev) return
-        s.future.push(clone(s.doc))
+        s.future.push(doc)
         s.doc = prev
         const alive = new Set(prev.elements.map((e) => e.id))
         s.selectedIds = s.selectedIds.filter((id) => alive.has(id))
@@ -322,10 +334,11 @@ export const useDraw = create<DrawState>()(
 
     redo: () => {
       endEditRun()
+      const doc = get().doc
       set((s) => {
         const next = s.future.pop()
         if (!next) return
-        s.past.push(clone(s.doc))
+        s.past.push(doc)
         s.doc = next
         const alive = new Set(next.elements.map((e) => e.id))
         s.selectedIds = s.selectedIds.filter((id) => alive.has(id))

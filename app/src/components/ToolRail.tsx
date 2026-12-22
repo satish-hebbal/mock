@@ -220,11 +220,11 @@ export function ToolRail() {
        * for it.
        */}
       <a
-        href="https://www.satishhebbal.design/about"
+        href="https://www.satishhebbal.com/about"
         target="_blank"
         rel="noreferrer noopener"
         title="Built by Satish Hebbal"
-        aria-label="Built by Satish Hebbal, opens satishhebbal.design in a new tab"
+        aria-label="Built by Satish Hebbal, opens satishhebbal.com in a new tab"
         className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md text-(--tx3) transition-colors hover:bg-(--panel3) hover:text-(--tx)"
       >
         <SiteMark />

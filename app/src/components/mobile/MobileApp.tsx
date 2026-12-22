@@ -119,10 +119,10 @@ function MobileHome() {
             </p>
             {/* the one link that leaves for the web, as at the foot of the desktop rail */}
             <a
-              href="https://www.satishhebbal.design/about"
+              href="https://www.satishhebbal.com/about"
               target="_blank"
               rel="noreferrer noopener"
-              aria-label="Built by Satish Hebbal, opens satishhebbal.design"
+              aria-label="Built by Satish Hebbal, opens satishhebbal.com"
               className="m-press flex h-9 w-9 justify-self-center shrink-0 items-center justify-center rounded-full text-(--tx3) active:bg-(--panel3) active:text-(--tx)"
             >
               <SiteMark size={17} />

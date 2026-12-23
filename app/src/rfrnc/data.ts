@@ -1,7 +1,7 @@
 /**
  * rfrnc's catalog, as scripts/build-rfrnc.mjs writes it.
  *
- * Two files: index.json holds everything the grid needs and is fetched at
+ * Two files: catalog.json holds everything the grid needs and is fetched at
  * once (it is preloaded from rfrnc.html), details.json holds the long
  * descriptions only the viewer reads and is fetched on first open or when the
  * page goes idle, whichever comes first.
@@ -111,9 +111,9 @@ function shuffle(items: Item[]) {
 let catalogP: Promise<Catalog> | null = null
 
 export function loadCatalog(): Promise<Catalog> {
-  catalogP ??= fetch('/rfrnc/index.json')
+  catalogP ??= fetch('/rfrnc/catalog.json')
     .then((r) => {
-      if (!r.ok) throw new Error(`index.json: ${r.status}`)
+      if (!r.ok) throw new Error(`catalog.json: ${r.status}`)
       return r.json()
     })
     .then((raw: { tv?: number; iv?: number; frame: Frame; tags: string[]; featured: string[]; apps: Record<string, App>; items: RawItem[] }) => {

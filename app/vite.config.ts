@@ -39,7 +39,7 @@ function rfrncDev(): Plugin {
     configureServer(server) {
       server.middlewares.use((req, res, next) => {
         const url = new URL(req.url ?? '/', 'http://x')
-        if (/^\/rfrnc(\/(?!t\/|index\.json|details\.json)[^.]*)?\/?$/i.test(url.pathname)) {
+        if (/^\/rfrnc(\/(?!t\/|catalog\.json|details\.json)[^.]*)?\/?$/i.test(url.pathname)) {
           req.url = '/rfrnc.html' + url.search
           return next()
         }

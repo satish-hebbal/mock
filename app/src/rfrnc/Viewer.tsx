@@ -1,16 +1,15 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import {
-  cropStyle,
   formatDuration,
   guideUrl,
   iconUrl,
   itemPath,
   loadDetails,
   thumbUrl,
-  videoUrl,
   type Catalog,
   type Item,
 } from './data'
+import { PlayingMedia } from './Media'
 
 /**
  * One recording, opened.
@@ -214,7 +213,8 @@ function Player({ cat, it, frameRef }: { cat: Catalog; it: Item; frameRef: React
       <div
         ref={frameRef}
         className="rf-v-frame"
-        style={{ aspectRatio: `1000 / ${it.a}`, background: it.bg }}
+        data-framed={it.f ? '' : undefined}
+        style={{ aspectRatio: `1000 / ${it.a}`, background: it.bg || undefined }}
         onClick={() => {
           const v = video.current
           if (v) void (v.paused ? v.play() : v.pause())
@@ -222,15 +222,10 @@ function Player({ cat, it, frameRef }: { cat: Catalog; it: Item; frameRef: React
       >
         <img src={thumbUrl(it)} alt="" draggable={false} />
         <div className="rf-v-video" data-on={shown ? '' : undefined}>
-          <video
-            ref={video}
-            src={videoUrl(cat, it)}
-            style={cropStyle(it)}
-            muted
-            loop
-            playsInline
-            autoPlay
-            preload="auto"
+          <PlayingMedia
+            cat={cat}
+            it={it}
+            videoRef={video}
             onPlaying={() => {
               setShown(true)
               setPlaying(true)

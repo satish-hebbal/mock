@@ -1,5 +1,6 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { cropStyle, formatDuration, iconUrl, itemPath, thumbUrl, videoUrl, type Catalog, type Item } from './data'
+import { formatDuration, iconUrl, itemPath, thumbUrl, type Catalog, type Item } from './data'
+import { PlayingMedia } from './Media'
 import { CAPTION_H, layout, visible } from './masonry'
 
 /**
@@ -153,7 +154,7 @@ const Card = memo(function Card({
         onOpen(it, media.current)
       }}
     >
-      <div ref={media} className="rf-card-media" style={{ height: h - CAPTION_H, background: it.bg }}>
+      <div ref={media} className="rf-card-media" data-framed={it.f ? '' : undefined} style={{ height: h - CAPTION_H, background: it.bg || undefined }}>
         <img
           ref={imgRef}
           src={thumbUrl(it)}
@@ -165,6 +166,14 @@ const Card = memo(function Card({
         />
         {hover && <HoverPreview cat={cat} it={it} />}
         {it.s > 0 && <span className="rf-card-dur">{formatDuration(it.s)}</span>}
+        {/* the title sits on a dark scrim with a blur that ramps up under it, so
+            it reads over a white screen as well as a black one */}
+        <span className="rf-card-shade" aria-hidden="true">
+          <i />
+          <i />
+          <i />
+          <i />
+        </span>
         <span className="rf-card-title">{it.t}</span>
       </div>
       <div className="rf-card-cap">
@@ -186,16 +195,7 @@ function HoverPreview({ cat, it }: { cat: Catalog; it: Item }) {
   const [on, setOn] = useState(false)
   return (
     <div className="rf-card-preview" data-on={on ? '' : undefined}>
-      <video
-        src={videoUrl(cat, it)}
-        style={cropStyle(it)}
-        muted
-        loop
-        playsInline
-        autoPlay
-        preload="auto"
-        onPlaying={() => setOn(true)}
-      />
+      <PlayingMedia cat={cat} it={it} onPlaying={() => setOn(true)} />
     </div>
   )
 }

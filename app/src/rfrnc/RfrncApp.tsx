@@ -75,9 +75,10 @@ export function RfrncApp() {
   const deferred = useDeferredValue(filter)
   const items = useMemo(() => (cat ? applyFilter(cat.items, deferred) : []), [cat, deferred])
 
-  // filters write to the URL in place
+  // filters write to the URL in place. Until the catalog is in, the path is
+  // left as it came: it may be a recording's link, which opens once it loads.
   useEffect(() => {
-    const path = open && cat?.byKey.get(open.key) ? itemPath(cat.byKey.get(open.key)!) : '/rfrnc'
+    const path = !cat ? location.pathname : open && cat.byKey.get(open.key) ? itemPath(cat.byKey.get(open.key)!) : '/rfrnc'
     history.replaceState(history.state, '', path + searchFor(filter))
   }, [filter]) // eslint-disable-line react-hooks/exhaustive-deps
 

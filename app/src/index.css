@@ -4391,13 +4391,13 @@ html:has(.m-app) body {
 }
 .rfrnc-link-fan img {
   position: absolute;
-  bottom: -52px;
+  bottom: -58px;
   left: 50%;
-  width: 66px;
-  aspect-ratio: 1000 / 1869;
-  border-radius: 10px;
-  object-fit: cover;
-  box-shadow: 0 10px 30px rgb(0 0 0 / 0.35);
+  /* each is a phone in its bezel on a transparent margin (8% a side), so the
+     shadow follows the phone's outline rather than the image's box */
+  width: 80px;
+  aspect-ratio: 420 / 788;
+  filter: drop-shadow(0 8px 14px rgb(0 0 0 / 0.4));
   transform-origin: 50% 140%;
   transform: translateX(calc(-50% + var(--i) * 56px)) rotate(calc(var(--i) * 6deg));
   transition: transform 520ms var(--ease-smooth);
@@ -4417,9 +4417,8 @@ html:has(.m-app) body {
   width: 240px;
 }
 .rfrnc-link[data-size="sheet"] .rfrnc-link-fan img {
-  width: 46px;
-  bottom: -46px;
-  border-radius: 7px;
+  width: 56px;
+  bottom: -50px;
   transform: translateX(calc(-50% + var(--i) * 40px)) rotate(calc(var(--i) * 6deg));
 }
 .rfrnc-link[data-size="sheet"]:hover .rfrnc-link-fan img {
@@ -4453,9 +4452,8 @@ html:has(.m-app) body {
   margin-right: 4px;
 }
 .rfrnc-link[data-size="phone"] .rfrnc-link-fan img {
-  width: 48px;
-  bottom: -40px;
-  border-radius: 8px;
+  width: 58px;
+  bottom: -44px;
   transform: translateX(calc(-50% + var(--i) * 34px)) rotate(calc(var(--i) * 7deg));
 }
 @media (max-width: 1279px) {

@@ -15,10 +15,13 @@
   --rf-ink: #f7f8f8;
   --rf-ink-2: rgb(255 255 255 / 0.58);
   --rf-ink-3: rgb(255 255 255 / 0.38);
-  --rf-accent: #f97316;
+  /* wine red: deep enough to be a colour, light enough to read on near-black */
+  --rf-accent: #a8324c;
   --rf-scrim: rgb(4 5 6 / 0.94);
   --rf-head: rgb(8 9 10 / 0.82);
   --rf-shade: rgb(0 0 0 / 0.45);
+  /* the ground a framed phone stands on */
+  --rf-tile: #121315;
   --rf-ease: cubic-bezier(0.19, 1, 0.22, 1);
   --rf-font: "Inter", -apple-system, "SF Pro Text", system-ui, "Segoe UI", Roboto, sans-serif;
   color-scheme: dark;
@@ -34,10 +37,11 @@
   --rf-ink: #0f1011;
   --rf-ink-2: rgb(0 0 0 / 0.6);
   --rf-ink-3: rgb(0 0 0 / 0.42);
-  --rf-accent: #ea6a0c;
+  --rf-accent: #7b1e34;
   --rf-scrim: rgb(250 250 251 / 0.97);
   --rf-head: rgb(255 255 255 / 0.86);
   --rf-shade: rgb(15 16 17 / 0.12);
+  --rf-tile: #f1f1f3;
   color-scheme: light;
 }
 
@@ -334,6 +338,32 @@ a {
 .rf-card-media img[data-loaded] {
   opacity: 1;
 }
+.rf-card-media[data-framed] {
+  background: var(--rf-tile);
+}
+
+/* a playing recording (Media.tsx): filling its box, or inside a framed phone's screen */
+.rf-media-fill,
+.rf-media-screen {
+  position: absolute;
+  overflow: hidden;
+}
+.rf-media-fill {
+  inset: 0;
+}
+.rf-media-screen {
+  /* rounded clipping of a video needs its own layer in Safari */
+  transform: translateZ(0);
+}
+.rf-card-media .rf-media-bezel,
+.rf-media-bezel {
+  position: absolute;
+  inset: auto;
+  opacity: 1;
+  object-fit: fill;
+  pointer-events: none;
+}
+
 .rf-card[data-hidden] .rf-card-media {
   visibility: hidden;
 }
@@ -380,15 +410,62 @@ a {
   left: 0;
   right: 0;
   bottom: 0;
-  padding: 28px 12px 11px;
-  background: linear-gradient(to top, rgb(0 0 0 / 0.72), transparent);
+  padding: 28px 12px 12px;
   color: #fff;
+  text-shadow: 0 1px 2px rgb(0 0 0 / 0.35);
   font-size: 12.5px;
   font-weight: 500;
   line-height: 1.35;
   transform: translateY(6px);
 }
+/*
+ * Under the title: the dark wash it always had, and behind it a blur that
+ * ramps from nothing to strong towards the bottom edge. A single backdrop blur
+ * would cut off in a hard line; four layers at doubling strength, each masked
+ * to start a little lower, add up to a smooth ramp. They only exist visibly
+ * on the one card under the pointer, so the cost is one card's worth.
+ */
+.rf-card-shade {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 58%;
+  z-index: 2;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 220ms var(--rf-ease);
+  background: linear-gradient(to top, rgb(0 0 0 / 0.72), rgb(0 0 0 / 0.38) 45%, transparent);
+}
+.rf-card-shade i {
+  position: absolute;
+  inset: 0;
+}
+.rf-card-shade i:nth-child(1) {
+  backdrop-filter: blur(1px);
+  -webkit-backdrop-filter: blur(1px);
+  mask-image: linear-gradient(to bottom, transparent 0%, #000 25%);
+}
+.rf-card-shade i:nth-child(2) {
+  backdrop-filter: blur(3px);
+  -webkit-backdrop-filter: blur(3px);
+  mask-image: linear-gradient(to bottom, transparent 25%, #000 50%);
+}
+.rf-card-shade i:nth-child(3) {
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  mask-image: linear-gradient(to bottom, transparent 45%, #000 70%);
+}
+.rf-card-shade i:nth-child(4) {
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  mask-image: linear-gradient(to bottom, transparent 65%, #000 90%);
+}
+
 @media (hover: hover) {
+  .rf-card:hover .rf-card-shade {
+    opacity: 1;
+  }
   .rf-card:hover .rf-card-dur,
   .rf-card:hover .rf-card-title {
     opacity: 1;
@@ -565,6 +642,11 @@ a {
   from {
     opacity: 0.4;
   }
+}
+/* a framed phone stands on its own; a close-up is cut by the frame's edge, a soft one */
+.rf-v-frame[data-framed] {
+  background: transparent;
+  box-shadow: none;
 }
 .rf-v-frame > img {
   position: absolute;

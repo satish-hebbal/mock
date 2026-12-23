@@ -31,8 +31,22 @@ export interface RawItem {
   v: string
   /** over jsDelivr's 20 MB limit */
   big: 0 | 1
-  /** dominant colour of the thumbnail, painted while it loads */
+  /** dominant colour of the thumbnail, painted while it loads; empty for framed ones */
   bg: string
+  /** a standard phone, re-framed in Ribbit's iPhone 17 Pro Max: `x` is then its screen */
+  f?: 1
+  /** a close-up: the rows [from, count] of the full framed canvas the thumbnail keeps */
+  fc?: [number, number]
+}
+
+/** Where the phone and its screen sit in a framed thumbnail, in that thumbnail's px. */
+export interface Frame {
+  W: number
+  H: number
+  phone: [number, number, number, number]
+  screen: [number, number, number, number]
+  r: number
+  bezel: string
 }
 
 export interface Item extends RawItem {
@@ -54,6 +68,7 @@ export interface App {
 
 export interface Catalog {
   sha: string
+  frame: Frame
   tags: string[]
   featured: string[]
   apps: Record<string, App>
@@ -78,7 +93,8 @@ export function loadCatalog(): Promise<Catalog> {
       if (!r.ok) throw new Error(`index.json: ${r.status}`)
       return r.json()
     })
-    .then((raw: { sha: string; tags: string[]; featured: string[]; apps: Record<string, App>; items: RawItem[] }) => {
+    .then((raw: { sha: string; tv?: number; frame: Frame; tags: string[]; featured: string[]; apps: Record<string, App>; items: RawItem[] }) => {
+      version = raw.tv ? `?v=${raw.tv}` : ''
       const counts = new Map<string, number>()
       const items: Item[] = raw.items.map((it, i) => {
         const tags = it.g.map((g) => raw.tags[g])
@@ -92,6 +108,7 @@ export function loadCatalog(): Promise<Catalog> {
       })
       return {
         sha: raw.sha,
+        frame: raw.frame,
         tags: raw.tags,
         featured: raw.featured,
         apps: raw.apps,
@@ -135,8 +152,38 @@ export function applyFilter(items: Item[], f: Filter): Item[] {
   )
 }
 
-export const thumbUrl = (it: RawItem) => `/rfrnc/t/${it.key}.webp`
-export const iconUrl = (cat: Catalog, app: string) => (cat.apps[app]?.i ? `/rfrnc/t/i/${cat.apps[app].i}` : null)
+/*
+ * Thumbnails are served with a week of cache, so a rebuild that changes them
+ * changes their URL too: the catalog carries a version and every image asks
+ * for it.
+ */
+let version = ''
+export const thumbUrl = (it: RawItem) => `/rfrnc/t/${it.key}.webp${version}`
+export const iconUrl = (cat: Catalog, app: string) => (cat.apps[app]?.i ? `/rfrnc/t/i/${cat.apps[app].i}${version}` : null)
+
+const pct = (v: number, of: number) => `${(v / of) * 100}%`
+
+/** A rect of a framed thumbnail as CSS, in percent of the thumbnail. */
+function rectStyle(f: Frame, [x, y, w, h]: [number, number, number, number]): React.CSSProperties {
+  return { left: pct(x, f.W), top: pct(y, f.H), width: pct(w, f.W), height: pct(h, f.H) }
+}
+
+/** The frame of one item: a close-up keeps only some rows, so everything moves up and the box is shorter. */
+export function frameOf(f: Frame, it: Item): Frame {
+  if (!it.fc) return f
+  const [from, rows] = it.fc
+  const up = ([x, y, w, h]: [number, number, number, number]): [number, number, number, number] => [x, y - from, w, h]
+  return { ...f, H: rows, phone: up(f.phone), screen: up(f.screen) }
+}
+
+/** The screen of a framed thumbnail, rounded like the bezel's cutout. */
+export const screenStyle = (f: Frame): React.CSSProperties => ({
+  ...rectStyle(f, f.screen),
+  borderRadius: `${pct(f.r, f.screen[2])} / ${pct(f.r, f.screen[3])}`,
+})
+
+/** The bezel, laid over a playing screen so the island and frame sit on top of it. */
+export const phoneStyle = (f: Frame): React.CSSProperties => rectStyle(f, f.phone)
 
 const encPath = (p: string) => p.split('/').map(encodeURIComponent).join('/')
 const MEDIA_OVERRIDE = import.meta.env.VITE_RFRNC_MEDIA as string | undefined

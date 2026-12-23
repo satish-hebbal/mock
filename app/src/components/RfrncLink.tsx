@@ -17,6 +17,9 @@ import { Logo } from '../rfrnc/Logo'
 
 // five recordings that read at thumbnail size, chosen by hand from the catalog
 const FAN = ['shots-0838', 'shots-0888', 'shots-0793', 'shots-2202', 'shots-1495']
+// the thumbnails' version (tv in public/rfrnc/index.json): Ribbit's pages don't
+// load the catalog, and the thumbnails are cached for a week
+const TV = 3
 
 export function RfrncLink({ size = 'home' }: { size?: 'home' | 'sheet' | 'phone' }) {
   const fan = size === 'phone' ? FAN.slice(1, 4) : FAN
@@ -34,7 +37,7 @@ export function RfrncLink({ size = 'home' }: { size?: 'home' | 'sheet' | 'phone'
       </span>
       <span className="rfrnc-link-fan" aria-hidden="true">
         {fan.map((k, i) => (
-          <img key={k} src={`/rfrnc/t/${k}.webp`} alt="" loading="lazy" decoding="async" draggable={false} style={{ ['--i' as string]: i - (fan.length - 1) / 2 }} />
+          <img key={k} src={`/rfrnc/t/${k}.webp?v=${TV}`} alt="" loading="lazy" decoding="async" draggable={false} style={{ ['--i' as string]: i - (fan.length - 1) / 2 }} />
         ))}
       </span>
     </a>

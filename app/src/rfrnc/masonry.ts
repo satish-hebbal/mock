@@ -37,9 +37,9 @@ export const CAPTION_H = 34
  * phone, 3 on a tablet, 4 on a laptop (1280 to 1560 wide), 6 at 1920, 8 at
  * 2560, never more than 10.
  */
-const COL_MIN = 280
+const COL_MIN = 264
 export function columnsFor(width: number) {
-  const gap = width < 600 ? 10 : width < 1100 ? 24 : 32
+  const gap = width < 600 ? 14 : width < 1100 ? 32 : 56
   const cols = Math.max(2, Math.min(10, Math.floor((width + gap) / (COL_MIN + gap))))
   return { cols, gap }
 }

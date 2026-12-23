@@ -255,7 +255,7 @@ export function RfrncApp() {
           </div>
         </div>
 
-        <FilterBar s={scope} filter={filter} count={cat ? items.length : null} onChange={update} />
+        <FilterBar cat={cat} s={scope} filter={filter} count={cat ? items.length : null} onChange={update} />
       </header>
 
       <main ref={main} className="rf-main" data-stale={stale ? '' : undefined}>

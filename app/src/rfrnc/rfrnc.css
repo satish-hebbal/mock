@@ -824,27 +824,75 @@ a {
   min-width: 0;
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
-  margin: 12px 0 12px 14px;
+  gap: 8px;
+  margin: 14px 0 14px 16px;
   /* two rows, until asked for the rest */
-  max-height: calc(2 * 28px + 6px);
+  max-height: calc(2 * 34px + 8px);
   overflow: hidden;
 }
 .rf-fchips[data-all] {
-  max-height: none;
+  max-height: min(46vh, 420px);
+  overflow-y: auto;
+  padding-right: 6px;
+}
+/* Brands: a field above the chips */
+.rf-fpanel[data-brands] {
+  flex-wrap: wrap;
+}
+.rf-fpanel[data-brands] .rf-fchips {
+  order: 2;
+  flex-basis: 100%;
+  margin-top: 10px;
+}
+/* the field and "All" share the top line, the chips run underneath */
+.rf-fpanel[data-brands] .rf-fmore {
+  order: 1;
+  height: 38px;
+}
+.rf-ffind {
+  flex: 1 1 0;
+  height: 38px;
+  margin: 14px 0 0 16px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid var(--rf-chip-line);
+  background: var(--rf-bg);
+  color: var(--rf-ink);
+  font: inherit;
+  font-size: 14px;
+  outline: none;
+  transition: border-color 160ms;
+}
+.rf-ffind:focus {
+  border-color: var(--rf-line-hover);
+}
+.rf-ffind::placeholder {
+  color: var(--rf-ink-3);
+}
+.rf-fnone {
+  font-size: 14px;
+  color: var(--rf-ink-3);
+  padding: 6px 2px;
+}
+.rf-fchip img {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  margin-left: -5px;
+  object-fit: cover;
 }
 .rf-fchip {
   flex: none;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  height: 28px;
-  padding: 0 11px;
+  gap: 7px;
+  height: 34px;
+  padding: 0 14px;
   border-radius: 999px;
   border: 1px solid var(--rf-chip-line);
   background: var(--rf-bg);
   color: var(--rf-ink-2);
-  font-size: 12.5px;
+  font-size: 14px;
   font-weight: 500;
   white-space: nowrap;
   transition:
@@ -870,7 +918,7 @@ a {
   }
 }
 .rf-fchip small {
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 400;
   color: var(--rf-ink-3);
   font-variant-numeric: tabular-nums;
@@ -895,11 +943,11 @@ a {
 }
 .rf-fmore {
   flex: none;
-  height: 28px;
-  margin: 12px 12px 0 0;
-  padding: 0 10px;
+  height: 34px;
+  margin: 14px 14px 0 0;
+  padding: 0 12px;
   border-radius: 999px;
-  font-size: 12.5px;
+  font-size: 14px;
   font-weight: 500;
   color: var(--rf-ink-2);
   transition:

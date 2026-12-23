@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Cancel01Icon, SmartWatch01Icon } from '@hugeicons/core-free-icons'
-import type { Filter } from './data'
+import { iconUrl, type Catalog, type Filter } from './data'
 import { Icon } from './Icon'
 import { groupsFor, optionsOf, type Group, type GroupId, type Scope } from './taxonomy'
 
@@ -8,10 +8,14 @@ import { groupsFor, optionsOf, type Group, type GroupId, type Scope } from './ta
  * The filters as browser tabs: one tab per kind (Categories, Screens, UI
  * Elements, Flows...), and the open tab grows into a panel underneath it, the
  * way a browser's tab runs into its page, holding that kind's choices as
- * small chips. Two rows of them show; the rest are a click away. Scrolling
- * into the feed folds the panel away to just the tabs, and coming back to the
- * top unfolds it again.
+ * chips. The panel starts shut and opens only when a tab is clicked, so the
+ * feed keeps the room; clicking the open tab, pressing Escape or scrolling
+ * into the feed shuts it again. Brands is one more tab, every app, site and
+ * company by name, with a field to narrow them down.
  */
+
+type TabId = GroupId | 'brands'
+const BRANDS = { id: 'brands', label: 'Brands' } as const
 
 /** what is picked in one tab: categories are their own list, every other tab owns a share of the tags */
 const selOf = (g: Group, f: Filter): string[] => (g.id === 'categories' ? f.cats : f.tags.filter((t) => g.tags?.includes(t)))
@@ -55,31 +59,43 @@ function useIntoFeed(at = 160) {
   return into
 }
 
-export function FilterBar({ s, filter, count, onChange }: { s: Scope | null; filter: Filter; count: number | null; onChange: (patch: Partial<Filter>) => void }) {
+export function FilterBar({ cat, s, filter, count, onChange }: { cat: Catalog | null; s: Scope | null; filter: Filter; count: number | null; onChange: (patch: Partial<Filter>) => void }) {
   const groups = useMemo(() => (s ? groupsFor(filter.section).filter((g) => optionsOf(s, g).length) : []), [s, filter.section])
-  const first = groups[0]?.id ?? null
-  const [tab, setTab] = useState<GroupId | null>(first)
+  const [tab, setTab] = useState<TabId | null>(null)
   const [all, setAll] = useState(false)
+  const [find, setFind] = useState('')
   const into = useIntoFeed()
-  const [folded, setFolded] = useState(into)
+  const [folded, setFolded] = useState(false)
   const loose = filter.tags.filter((t) => !groups.some((g) => g.tags?.includes(t)))
   const picked = filter.cats.length + filter.tags.length
 
-  // a new section is a new set of tabs: open its first
+  // a new section is a new set of tabs, all shut
   useEffect(() => {
-    setTab(first)
+    setTab(null)
     setAll(false)
-  }, [filter.section, first])
-  // into the feed folds the panel away; back at the top brings it back
-  useEffect(() => setFolded(into), [into])
+    setFind('')
+  }, [filter.section])
+  // scrolling into the feed shuts the panel; it stays shut on the way back up
+  useEffect(() => {
+    if (into) setTab(null)
+  }, [into])
+  useEffect(() => {
+    if (!tab) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setTab(null)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [tab])
 
   const open = folded ? null : tab
   // the panel keeps drawing the last tab while it folds shut
-  const [shown, setShown] = useState<GroupId | null>(tab)
+  const [shown, setShown] = useState<TabId | null>(tab)
   useEffect(() => {
     if (tab) setShown(tab)
   }, [tab])
-  const g = groups.find((x) => x.id === shown) ?? null
+  const brands = shown === 'brands'
+  const g = brands ? null : (groups.find((x) => x.id === shown) ?? null)
 
   // the open tab's surface is one piece that springs from tab to tab
   const row = useRef<HTMLDivElement>(null)
@@ -102,13 +118,21 @@ export function FilterBar({ s, filter, count, onChange }: { s: Scope | null; fil
   }, [open, groups])
   // the chips come in from the side the new tab is on
   const prevIdx = useRef(-1)
-  const idx = groups.findIndex((x) => x.id === shown)
+  const idx = brands ? groups.length : groups.findIndex((x) => x.id === shown)
   const dir = idx >= prevIdx.current ? 'r' : 'l'
   useEffect(() => {
     prevIdx.current = idx
   }, [idx])
-  const options = useMemo(() => (s && g ? optionsOf(s, g) : []), [s, g])
-  const sel = g ? selOf(g, filter) : []
+  const options = useMemo(() => {
+    if (!s) return []
+    if (!brands) return g ? optionsOf(s, g) : []
+    const q = find.trim().toLowerCase()
+    return [...s.apps]
+      .filter(([n]) => !q || n.toLowerCase().includes(q))
+      .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+      .map(([value, count]) => ({ value, count }))
+  }, [s, g, brands, find])
+  const sel = brands ? (filter.app ? [filter.app] : []) : g ? selOf(g, filter) : []
 
   // does a third row exist? then the panel offers the rest
   const chips = useRef<HTMLDivElement>(null)
@@ -127,7 +151,7 @@ export function FilterBar({ s, filter, count, onChange }: { s: Scope | null; fil
     return () => ro.disconnect()
   }, [options, all])
 
-  const choose = (id: GroupId) => {
+  const choose = (id: TabId) => {
     setMoved(true)
     if (open === id) {
       setTab(null)
@@ -136,6 +160,7 @@ export function FilterBar({ s, filter, count, onChange }: { s: Scope | null; fil
     setTab(id)
     setFolded(false)
     setAll(false)
+    setFind('')
   }
 
   const onKey = (e: React.KeyboardEvent) => {
@@ -182,6 +207,21 @@ export function FilterBar({ s, filter, count, onChange }: { s: Scope | null; fil
               </button>
             )
           })}
+          {s && s.apps.size > 0 && (
+            <button
+              role="tab"
+              className="rf-ftab"
+              aria-selected={open === 'brands'}
+              aria-controls="rf-fpanel"
+              data-on={filter.app ? '' : undefined}
+              title={filter.app ? `Brand: ${filter.app}` : undefined}
+              style={{ ['--i' as string]: groups.length }}
+              onClick={() => choose('brands')}
+            >
+              <span className="rf-ftab-label">{BRANDS.label}</span>
+              {filter.app && <i className="rf-ftab-dot" aria-label={`, ${filter.app} picked`} />}
+            </button>
+          )}
           {showWatch && (
             <button className="rf-ftab rf-ftab-watch" aria-pressed={filter.watch} data-on={filter.watch ? '' : undefined} onClick={() => onChange({ watch: !filter.watch, tags: [], app: '', cats: [] })}>
               <Icon icon={SmartWatch01Icon} size={15} />
@@ -209,25 +249,41 @@ export function FilterBar({ s, filter, count, onChange }: { s: Scope | null; fil
       </div>
 
       <div className="rf-fpanel-wrap" aria-hidden={!open}>
-        <div className="rf-fpanel" id="rf-fpanel" role="tabpanel" aria-label={g?.label}>
-          {g && (
+        <div className="rf-fpanel" id="rf-fpanel" role="tabpanel" aria-label={brands ? BRANDS.label : g?.label} data-brands={brands ? '' : undefined}>
+          {brands && (
+            <input
+              className="rf-ffind"
+              value={find}
+              onChange={(e) => setFind(e.target.value)}
+              placeholder="Find an app, site or company"
+              aria-label="Find a brand"
+              tabIndex={open ? 0 : -1}
+              spellCheck={false}
+            />
+          )}
+          {(g || brands) && (
             <>
-              <div ref={chips} className="rf-fchips" data-all={all ? '' : undefined} data-dir={dir} key={g.id}>
-                {options.map((o, i) => (
-                  <button
-                    key={o.value}
-                    className="rf-fchip"
-                    aria-pressed={sel.includes(o.value)}
-                    tabIndex={open ? 0 : -1}
-                    style={{ ['--i' as string]: Math.min(i, 18) }}
-                    onClick={() => onChange(toggle(g, filter, o.value))}
-                  >
-                    {o.value}
-                    <small>{o.count.toLocaleString()}</small>
-                  </button>
-                ))}
+              <div ref={chips} className="rf-fchips" data-all={all || find ? '' : undefined} data-dir={dir} key={shown ?? ''}>
+                {options.map((o, i) => {
+                  const icon = brands && cat ? iconUrl(cat, o.value) : null
+                  return (
+                    <button
+                      key={o.value}
+                      className="rf-fchip"
+                      aria-pressed={sel.includes(o.value)}
+                      tabIndex={open ? 0 : -1}
+                      style={{ ['--i' as string]: Math.min(i, 18) }}
+                      onClick={() => onChange(brands ? { app: filter.app === o.value ? '' : o.value } : toggle(g!, filter, o.value))}
+                    >
+                      {icon && <img src={icon} alt="" width="18" height="18" loading="lazy" />}
+                      {o.value}
+                      <small>{o.count.toLocaleString()}</small>
+                    </button>
+                  )
+                })}
+                {brands && options.length === 0 && <span className="rf-fnone">No brand matches “{find}”.</span>}
               </div>
-              {more && (
+              {more && !find && (
                 <button className="rf-fmore" tabIndex={open ? 0 : -1} onClick={() => setAll((a) => !a)} aria-expanded={all}>
                   {all ? 'Fewer' : `All ${options.length}`}
                 </button>

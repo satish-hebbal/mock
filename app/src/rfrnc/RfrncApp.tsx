@@ -8,6 +8,7 @@ import { Logo } from './Logo'
 import { holdScroll, startScroll, toTop } from './scroll'
 import { SearchPanel, type Pane } from './SearchPanel'
 import { Sections } from './Sections'
+import { Skeleton } from './Skeleton'
 import { groupOfTag, scopeOf } from './taxonomy'
 import { Viewer } from './Viewer'
 
@@ -305,17 +306,6 @@ export function RfrncApp() {
           closeSignal={closeSignal}
         />
       )}
-    </div>
-  )
-}
-
-function Skeleton() {
-  const heights = [420, 300, 460, 380, 300, 440, 360, 420, 300, 460, 340, 400, 440, 300]
-  return (
-    <div className="rf-skeleton" aria-hidden="true">
-      {heights.map((h, i) => (
-        <div key={i} style={{ height: h, animationDelay: `${(i % 7) * 60}ms` }} />
-      ))}
     </div>
   )
 }

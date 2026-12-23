@@ -181,6 +181,7 @@ const Card = memo(function Card({
       }}
     >
       <div ref={media} className="rf-card-media" data-framed={it.f ? '' : undefined} data-cut={cutSide(it)} style={{ height: h - CAPTION_H, background: it.bg || undefined, }}>
+        <span className="rf-card-load rf-sheen" aria-hidden="true" style={{ ['--d' as string]: `${Math.round((x + y * 0.6) / 4) % 1800}ms` }} />
         <img
           ref={imgRef}
           src={thumbUrl(it)}

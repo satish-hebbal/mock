@@ -9,6 +9,9 @@
   --rf-bg: #08090a;
   --rf-surface: #0f1011;
   --rf-surface-2: #141516;
+  /* loading: the block and the light that sweeps across it */
+  --rf-skel: #18191c;
+  --rf-gleam: rgb(255 255 255 / 0.07);
   --rf-surface-3: #1c1d20;
   --rf-line: #23252a;
   --rf-line-2: #34343a;
@@ -49,6 +52,8 @@
   --rf-bg: #fdfdfc;
   --rf-surface: #f7f7f8;
   --rf-surface-2: #f1f1f3;
+  --rf-skel: #eeeeec;
+  --rf-gleam: rgb(255 255 255 / 0.85);
   --rf-surface-3: #e8e8eb;
   --rf-line: #e6e6ea;
   --rf-line-2: #d4d4da;
@@ -1747,7 +1752,10 @@ a {
 .rf-card-media {
   position: relative;
   overflow: hidden;
-  border-radius: 22px;
+  /* a motion piece or a site is a flat frame of its own: a small, even corner
+     that never eats into what's near its edges (a phone card overrides this
+     with its screen's own corner) */
+  border-radius: 10px;
   isolation: isolate;
   /* rounded clipping on a transformed parent can drop out in Safari without this */
   transform: translateZ(0);
@@ -1809,6 +1817,25 @@ a {
 }
 .rf-card-media img[data-loaded] {
   opacity: 1;
+}
+/* until its thumbnail arrives, a card is a skeleton block of its own shape */
+.rf-card-load {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  border-radius: inherit;
+  overflow: hidden;
+  background: var(--rf-skel);
+  transition: opacity 360ms var(--rf-ease);
+}
+.rf-card-media:has(img[data-loaded]) .rf-card-load {
+  opacity: 0;
+}
+.rf-card-media:has(img[data-loaded]) .rf-card-load::after {
+  animation: none;
+}
+.rf-card-media img {
+  z-index: 1;
 }
 .rf-card-media[data-framed] {
   /* the screen alone, rounded like the phone's own (--rf-r is set per card from the frame);
@@ -2106,21 +2133,82 @@ a {
   font-weight: 600;
 }
 
-.rf-skeleton {
-  columns: 3;
-  column-gap: 28px;
+/*
+ * Loading, one language everywhere: a block a shade off the page, with a soft
+ * band of light sweeping across it. The band is a pseudo-element moved by
+ * transform, so it costs the compositor and nothing else; --d staggers it so
+ * neighbouring blocks catch the light one after another, like a wave.
+ */
+.rf-skel {
+  position: relative;
+  overflow: hidden;
+  background: var(--rf-skel);
+  isolation: isolate;
 }
-.rf-skeleton div {
-  break-inside: avoid;
-  margin-bottom: 50px;
-  border-radius: 22px;
-  background: var(--rf-surface-2);
-  animation: rf-pulse 1.4s ease-in-out infinite;
+.rf-skel::after,
+.rf-sheen::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(100deg, transparent 25%, var(--rf-gleam) 50%, transparent 75%);
+  transform: translateX(-100%);
+  animation: rf-sheen 1.8s cubic-bezier(0.45, 0, 0.25, 1) var(--d, 0ms) infinite;
+  pointer-events: none;
+}
+@keyframes rf-sheen {
+  0% {
+    transform: translateX(-100%);
+  }
+  60%,
+  100% {
+    transform: translateX(100%);
+  }
 }
 @keyframes rf-pulse {
   50% {
     opacity: 0.45;
   }
+}
+
+/* the feed before the catalog: the real grid's columns, gaps and caption */
+.rf-skeleton {
+  display: flex;
+  align-items: flex-start;
+}
+.rf-skel-col {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.rf-skel-card {
+  animation: rf-skel-in 520ms var(--rf-glide) calc(var(--d, 0ms) * 0.5) backwards;
+}
+@keyframes rf-skel-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 12px, 0);
+  }
+}
+.rf-skel-screen {
+  width: 100%;
+}
+.rf-skel-cap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 34px;
+  padding: 0 2px;
+}
+.rf-skel-dot {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+}
+.rf-skel-line {
+  height: 9px;
+  border-radius: 999px;
 }
 
 .rf-btn {
@@ -2187,7 +2275,7 @@ a {
   position: relative;
   width: min(100%, var(--fw));
   overflow: hidden;
-  border-radius: 18px;
+  border-radius: 12px;
   cursor: pointer;
   transform-origin: 0 0;
   box-shadow: 0 24px 80px var(--rf-shade);
@@ -2223,15 +2311,19 @@ a {
 }
 .rf-v-loading {
   position: absolute;
-  right: 12px;
-  bottom: 12px;
-  width: 16px;
-  height: 16px;
-  border-radius: 50%;
-  border: 2px solid rgb(255 255 255 / 0.35);
-  border-top-color: #fff;
-  animation: rf-spin 700ms linear infinite;
-  filter: drop-shadow(0 1px 2px rgb(0 0 0 / 0.4));
+  inset: 0;
+  z-index: 2;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
+  --rf-gleam: rgb(255 255 255 / 0.14);
+  transition: opacity 300ms var(--rf-ease);
+}
+.rf-v-loading[data-off] {
+  opacity: 0;
+}
+.rf-v-loading[data-off]::after {
+  animation: none;
 }
 @keyframes rf-spin {
   to {
@@ -2468,15 +2560,33 @@ a {
   color: var(--rf-ink);
 }
 .rf-info-desc i {
+  position: relative;
+  overflow: hidden;
   display: block;
   height: 10px;
-  margin: 8px 0 12px;
-  border-radius: 4px;
-  background: var(--rf-surface-2);
-  animation: rf-pulse 1.4s ease-in-out infinite;
+  margin: 8px 0 13px;
+  border-radius: 999px;
+  background: var(--rf-skel);
+}
+.rf-info-desc i::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(100deg, transparent 25%, var(--rf-gleam) 50%, transparent 75%);
+  transform: translateX(-100%);
+  animation: rf-sheen 1.8s cubic-bezier(0.45, 0, 0.25, 1) infinite;
+}
+.rf-info-desc i:nth-child(2) {
+  width: 92%;
+}
+.rf-info-desc i:nth-child(2)::after {
+  animation-delay: 90ms;
 }
 .rf-info-desc i:last-child {
-  width: 60%;
+  width: 58%;
+}
+.rf-info-desc i:last-child::after {
+  animation-delay: 180ms;
 }
 .rf-info-actions {
   display: flex;
@@ -2713,12 +2823,8 @@ a {
   .rf-main {
     padding: 6px 8px 80px;
   }
-  .rf-skeleton {
-    columns: 2;
-    column-gap: 12px;
-  }
   .rf-card-media {
-    border-radius: 12px;
+    border-radius: 7px;
   }
   .rf-card-cap {
     font-size: 12px;

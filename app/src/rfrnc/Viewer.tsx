@@ -83,7 +83,7 @@ export function Viewer({
       const a = from.getBoundingClientRect()
       const b = f.getBoundingClientRect()
       if (a.width && b.width) {
-        f.animate([{ transform: flight(a, b), borderRadius: '22px' }, { transform: 'none' }], { duration: 420, easing: EASE })
+        f.animate([{ transform: flight(a, b), borderRadius: getComputedStyle(from).borderRadius }, { transform: 'none' }], { duration: 420, easing: EASE })
         return
       }
     }
@@ -106,7 +106,7 @@ export function Viewer({
     )
     r.querySelector<HTMLElement>('.rf-v-scrim')!.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 300, easing: 'ease-out', fill: 'forwards' })
     const anim = onScreen
-      ? f.animate([{ transform: 'none' }, { transform: flight(a!, b), borderRadius: '22px' }], { duration: 340, easing: EASE, fill: 'forwards' })
+      ? f.animate([{ transform: 'none' }, { transform: flight(a!, b), borderRadius: getComputedStyle(card!).borderRadius }], { duration: 340, easing: EASE, fill: 'forwards' })
       : f.animate([{ opacity: 1 }, { opacity: 0, transform: 'scale(0.96)' }], { duration: 200, easing: 'ease-in', fill: 'forwards' })
     anim.onfinish = done
   }, [it, onClose])
@@ -238,7 +238,8 @@ function Player({ cat, it, frameRef }: { cat: Catalog; it: Item; frameRef: React
             onLoadedMetadata={(e) => (e.currentTarget.playbackRate = speed)}
           />
         </div>
-        {!shown && <span className="rf-v-loading" />}
+        {/* until the video plays, light sweeps over the still, as it does over every loading block */}
+        <span className="rf-v-loading rf-sheen" data-off={shown ? '' : undefined} aria-hidden="true" />
       </div>
       <div className="rf-controls rf-v-fade" onClick={(e) => e.stopPropagation()}>
         <button

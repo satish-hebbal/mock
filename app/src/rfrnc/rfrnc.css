@@ -2973,12 +2973,39 @@ a {
   .rf-fbar-end {
     padding-right: 12px;
   }
-  .rf-fpanel {
-    margin-inline: 12px;
+  /*
+   * On a phone the tab row scrolls sideways, and a folder tab joined to the
+   * panel can't survive that: it slides past the panel's corner and gets cut by
+   * the row's edge. So here the open tab is a filled pill riding the row, and
+   * the panel is its own card just under it.
+   */
+  .rf-ftabs {
+    align-items: center;
+    gap: 2px;
+    padding: 2px 16px;
+    scroll-padding-inline: 16px;
   }
   .rf-ftab {
-    padding: 0 13px;
+    height: 34px;
+    padding: 0 14px;
+    border-radius: 999px;
     font-size: 13px;
+    background-image: none !important;
+  }
+  .rf-ftab-plate {
+    top: 2px;
+    bottom: auto;
+    height: 34px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--rf-ink) 9%, var(--rf-tabbg));
+  }
+  .rf-ftab-plate::before,
+  .rf-ftab-plate::after {
+    display: none;
+  }
+  .rf-fpanel {
+    margin: 8px 12px 0;
+    border-radius: 20px;
   }
   /* all four sections fit a 375px phone */
   .rf-sec {

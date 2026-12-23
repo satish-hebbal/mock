@@ -278,6 +278,14 @@ export function FilterBar({ cat, s, filter, count, onChange }: { cat: Catalog | 
     const place = () => {
       const on = el?.querySelector<HTMLElement>('.rf-ftab[aria-selected="true"]')
       setPlate(on ? { x: on.offsetLeft, w: on.offsetWidth } : null)
+      // on a phone the row scrolls: bring the open tab fully into view
+      if (on && el && el.scrollWidth > el.clientWidth) {
+        const pad = 16
+        const l = on.offsetLeft - pad
+        const r = on.offsetLeft + on.offsetWidth + pad - el.clientWidth
+        if (el.scrollLeft > l) el.scrollTo({ left: l, behavior: 'smooth' })
+        else if (el.scrollLeft < r) el.scrollTo({ left: r, behavior: 'smooth' })
+      }
     }
     place()
     const ro = el ? new ResizeObserver(place) : null

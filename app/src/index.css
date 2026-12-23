@@ -4382,6 +4382,35 @@ html:has(.m-app) body {
   color: var(--tx);
   transform: translate(2px, -2px);
 }
+/* a huge, faded rfrnc at the right end, cut by the banner's foot */
+.rfrnc-link-ghost {
+  position: absolute;
+  right: -6px;
+  bottom: 0;
+  height: 104px;
+  width: auto;
+  /* the box runs from the f's top to the baseline; the round letters take its
+     lower three quarters, so cutting a third off shows about half of them */
+  translate: 0 36%;
+  fill: currentColor;
+  opacity: 0.05;
+  pointer-events: none;
+  z-index: 0;
+  transition: opacity var(--dur-out) var(--ease-smooth);
+}
+.rfrnc-link:hover .rfrnc-link-ghost {
+  opacity: 0.08;
+}
+.rfrnc-link[data-size="sheet"] .rfrnc-link-ghost {
+  height: 74px;
+}
+.rfrnc-link[data-size="phone"] .rfrnc-link-ghost {
+  height: 88px;
+}
+.rfrnc-link-copy {
+  position: relative;
+  z-index: 1;
+}
 .rfrnc-link-body {
   display: flex;
   align-items: center;

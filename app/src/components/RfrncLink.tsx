@@ -1,5 +1,6 @@
 import { ArrowUpRight } from 'lucide-react'
 import { Logo } from '../rfrnc/Logo'
+import { FUNNEL_MARK as M } from '../rfrnc/funnelMark'
 
 /**
  * The way into rfrnc from inside Ribbit.
@@ -43,6 +44,13 @@ export function RfrncLink({ size = 'home' }: { size?: 'home' | 'sheet' | 'phone'
           </span>
         </span>
       </span>
+      {/* the wordmark again, huge and all but faded out, its top half showing at the far end */}
+      <svg className="rfrnc-link-ghost" viewBox={`0 0 ${M.w} ${M.h}`} aria-hidden="true">
+        {M.glyphs.map((d, i) => (
+          <path key={i} d={d} />
+        ))}
+        <circle cx={M.dot.cx} cy={M.dot.cy} r={M.dot.r} />
+      </svg>
     </a>
   )
 }

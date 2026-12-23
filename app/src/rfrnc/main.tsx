@@ -1,4 +1,4 @@
-import { StrictMode } from 'react'
+import { lazy, StrictMode, Suspense } from 'react'
 import { createRoot } from 'react-dom/client'
 import './rfrnc.css'
 import { RfrncApp } from './RfrncApp'
@@ -10,8 +10,18 @@ import { loadCatalog } from './data'
 void loadCatalog()
 initAnalytics()
 
+// /rfrnc/logo is a scratch page for trying the wordmark in other fonts
+const LogoLab = lazy(() => import('./LogoLab').then((m) => ({ default: m.LogoLab })))
+const lab = /^\/rfrnc\/logo\/?$/.test(location.pathname)
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <RfrncApp />
+    {lab ? (
+      <Suspense fallback={null}>
+        <LogoLab />
+      </Suspense>
+    ) : (
+      <RfrncApp />
+    )}
   </StrictMode>,
 )

@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react'
+import { FUNNEL_MARK as M } from './funnelMark'
 import './logo.css'
 
 /**
@@ -10,23 +11,18 @@ import './logo.css'
  * drawn into the exact gap it belongs in, stopping short of the letters.
  * Where each e sits, how big and how tilted, which go below (one or two),
  * and the shape of every arrow are dealt afresh on every hover. The word itself never changes width, so
- * nothing beside it moves. Set in Helvetica, with one wine-red dot.
+ * nothing beside it moves.
+ *
+ * The word is drawn, not typeset: Funnel Display Bold from its own outlines,
+ * with each r's arm trimmed to the f's crossbar so r, f and the mirrored r
+ * share one bar (funnelMark.ts), and one wine-red dot. Being drawn, it looks
+ * the same everywhere and its gaps are known exactly.
  */
-const LETTERS: [string, boolean][] = [
-  ['r', false],
-  ['e', true],
-  ['f', false],
-  ['e', true],
-  ['r', false],
-  ['e', true],
-  ['n', false],
-  ['c', false],
-  ['e', true],
-]
+const EM = 1200
 const rnd = (a: number, b: number) => a + Math.random() * (b - a)
 const f = (n: number) => n.toFixed(3)
 
-/** where the arrows land, in em from the baseline: just clear of the tallest letter (f), or just under the word */
+/** where the arrows land, in em from the baseline: just clear of the tallest letter (the f, 0.7em), or just under the word */
 const TIP_ABOVE = -0.82
 const TIP_BELOW = 0.12
 /** handwritten e's of one row never sit closer than this, centre to centre */
@@ -148,24 +144,9 @@ function deal(gaps: number[]): Mark[] {
   })
 }
 
-/** each gap's distance from the word's start, in em, as the browser actually set the type */
-function measure(mark: HTMLElement | null): { gaps: number[]; base: number } | null {
-  if (!mark) return null
-  const em = parseFloat(getComputedStyle(mark).fontSize) || 1
-  const vs = [...mark.querySelectorAll<HTMLElement>('.rf-logo-v')]
-  if (!vs.length) return null
-  return { gaps: vs.map((v) => v.offsetLeft / em), base: vs[0].offsetTop / em }
-}
-
-/** fallback gaps (Helvetica Bold at this tracking) until the real ones are measured */
-const GUESS = [0.334, 0.612, 0.946, 2.003]
-
 export function Logo({ size = 26 }: { size?: number }) {
   const ref = useRef<HTMLSpanElement>(null)
-  const markRef = useRef<HTMLSpanElement>(null)
-  const geo = useRef<{ gaps: number[]; base: number }>({ gaps: GUESS, base: 0.85 })
-  const [marks, setMarks] = useState(() => deal(GUESS))
-  const [base, setBase] = useState(0.85)
+  const [marks, setMarks] = useState(() => deal(M.gaps))
   // grease pencil: the stroke's edge roughened a little, as on paper
   const rough = `rf-rough-${useId().replace(/:/g, '')}`
 
@@ -173,14 +154,7 @@ export function Logo({ size = 26 }: { size?: number }) {
   useEffect(() => {
     const host = ref.current?.closest('.rf-logo-host') ?? ref.current
     if (!host) return
-    const again = () => {
-      const m = measure(markRef.current)
-      if (m) {
-        geo.current = m
-        setBase(m.base)
-      }
-      setMarks(deal(geo.current.gaps))
-    }
+    const again = () => setMarks(deal(M.gaps))
     host.addEventListener('pointerenter', again)
     return () => host.removeEventListener('pointerenter', again)
   }, [])
@@ -188,21 +162,16 @@ export function Logo({ size = 26 }: { size?: number }) {
 
   return (
     <span ref={ref} className="rf-logo" style={{ fontSize: size }} aria-label="rfrnc">
-      <span ref={markRef} className="rf-logo-mark" aria-hidden="true">
-        {LETTERS.map(([ch, vowel], i) => {
-          if (!vowel)
-            return (
-              // the second r is written back to front
-              <span key={i} className="rf-logo-c" data-flip={i === 4 ? '' : undefined}>
-                {ch}
-              </span>
-            )
-
-          return <span key={i} className="rf-logo-v" />
-        })}
-        <span className="rf-logo-dot" />
+      <span className="rf-logo-mark" aria-hidden="true">
+        <svg className="rf-logo-word" viewBox={`0 0 ${M.w} ${M.h}`} style={{ width: `${M.w / EM}em`, height: `${M.h / EM}em` }}>
+          {/* one path a letter, so where the bar runs through two of them nothing cancels out */}
+          {M.glyphs.map((d, i) => (
+            <path key={i} d={d} />
+          ))}
+          <circle className="rf-logo-dot" cx={M.dot.cx} cy={M.dot.cy} r={M.dot.r} />
+        </svg>
         {/* the proofreader's marks: one layer over the whole word, in em, from the baseline */}
-        <svg className="rf-logo-ink" viewBox="0 0 1 1" style={{ top: `${base}em` }} aria-hidden="true">
+        <svg className="rf-logo-ink" viewBox="0 0 1 1" style={{ top: `${M.base / EM}em` }} aria-hidden="true">
           <filter id={rough} x="-50%" y="-50%" width="200%" height="200%">
             <feTurbulence type="fractalNoise" baseFrequency="40" numOctaves="2" seed="3" />
             <feDisplacementMap in="SourceGraphic" scale="0.014" />

@@ -791,18 +791,6 @@ a {
   color: #fff;
   box-shadow: none;
 }
-.rf-fclear {
-  height: 26px;
-  padding: 0 10px;
-  border-radius: 999px;
-  font: 500 12.5px/1 var(--rf-font);
-  color: var(--rf-ink-2);
-  transition: color 160ms, background-color 160ms;
-}
-.rf-fclear:hover {
-  color: var(--rf-ink);
-  background: color-mix(in srgb, var(--rf-ink) 7%, transparent);
-}
 .rf-fbar-end {
   flex: none;
   display: flex;
@@ -858,7 +846,7 @@ a {
   display: flex;
   align-items: flex-start;
   gap: 12px;
-  border-radius: 14px;
+  border-radius: 24px;
   background: var(--rf-tabbg);
   opacity: 0;
   transition: opacity 220ms;
@@ -879,18 +867,130 @@ a {
   overflow: hidden;
 }
 .rf-fchips[data-all] {
-  max-height: min(46vh, 420px);
+  /* a long list gets most of the screen, and the wheel stays in it: reaching
+     its end does not carry on into the page underneath */
+  max-height: min(64vh, 640px);
   overflow-y: auto;
+  overscroll-behavior: contain;
   padding-right: 6px;
+}
+/* while its height springs, no scrollbar flickers in and out */
+.rf-fchips[data-moving] {
+  overflow: hidden;
 }
 /* Brands: a field above the chips */
 .rf-fpanel[data-brands] {
   flex-wrap: wrap;
 }
-.rf-fpanel[data-brands] .rf-fchips {
+.rf-fchips-box {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+}
+.rf-fpanel[data-brands] .rf-fchips-box {
   order: 2;
   flex-basis: 100%;
+}
+.rf-fpanel[data-brands] .rf-fchips {
   margin-top: 10px;
+}
+
+/* Brands opened: A to Z, each letter heading its run of chips, pinned while
+   that run scrolls past */
+.rf-fletter {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  flex-basis: 100%;
+  margin: 10px 0 -2px;
+  padding: 4px 2px 6px;
+  font: 600 13px/1 var(--rf-font);
+  letter-spacing: 0.02em;
+  color: var(--rf-ink-3);
+  background: var(--rf-tabbg);
+}
+.rf-fletter:first-child {
+  margin-top: 0;
+}
+
+/* the strip beside it: tap a letter, or press and drag to scrub */
+.rf-az {
+  position: relative;
+  flex: none;
+  width: 24px;
+  margin: 18px 8px 16px 2px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  font: 600 10.5px/1 var(--rf-font);
+  color: var(--rf-ink-3);
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+  animation: rf-az-in 360ms var(--rf-glide) 120ms backwards;
+}
+.rf-az span {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 14px;
+  border-radius: 999px;
+  opacity: 0.35;
+  transition:
+    opacity 140ms,
+    color 140ms,
+    transform 260ms var(--rf-spring);
+}
+.rf-az span[data-has] {
+  opacity: 0.85;
+}
+.rf-az:hover span[data-has] {
+  opacity: 1;
+}
+.rf-az span[data-on] {
+  opacity: 1;
+  color: var(--rf-accent, #a8324c);
+  transform: scale(1.35);
+}
+.rf-az[data-scrub] span[data-on] {
+  transform: scale(1.6) translateX(-4px);
+}
+.rf-az-bubble {
+  position: absolute;
+  right: 34px;
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  margin-top: -26px;
+  border-radius: 50%;
+  background: var(--rf-accent, #a8324c);
+  color: #fff;
+  font: 600 24px/1 var(--rf-font);
+  box-shadow: 0 10px 30px rgb(0 0 0 / 0.35);
+  pointer-events: none;
+  transition: top 90ms var(--rf-glide);
+  animation: rf-az-pop 260ms var(--rf-spring);
+}
+@keyframes rf-az-in {
+  from {
+    opacity: 0;
+    transform: translateX(8px);
+  }
+}
+@keyframes rf-az-pop {
+  from {
+    opacity: 0;
+    scale: 0.6;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rf-az,
+  .rf-az-bubble {
+    animation: none;
+  }
 }
 /* the field and "All" share the top line, the chips run underneath */
 .rf-fpanel[data-brands] .rf-fmore {
@@ -903,16 +1003,23 @@ a {
   margin: 14px 0 0 16px;
   padding: 0 14px;
   border-radius: 999px;
-  border: 1px solid var(--rf-chip-line);
-  background: var(--rf-bg);
+  /* barely there: a whisper of tint and an edge you sense more than see */
+  border: 1px solid color-mix(in srgb, var(--rf-ink) 7%, transparent);
+  background: color-mix(in srgb, var(--rf-ink) 2.5%, transparent);
   color: var(--rf-ink);
   font: inherit;
   font-size: 14px;
   outline: none;
-  transition: border-color 160ms;
+  transition:
+    border-color 160ms,
+    background-color 160ms;
+}
+.rf-ffind:hover {
+  background: color-mix(in srgb, var(--rf-ink) 4%, transparent);
 }
 .rf-ffind:focus {
-  border-color: var(--rf-line-hover);
+  border-color: color-mix(in srgb, var(--rf-ink) 16%, transparent);
+  background: color-mix(in srgb, var(--rf-ink) 4%, transparent);
 }
 .rf-ffind::placeholder {
   color: var(--rf-ink-3);
@@ -991,16 +1098,57 @@ a {
 }
 .rf-fmore {
   flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   height: 34px;
   margin: 14px 14px 0 0;
-  padding: 0 12px;
+  padding: 0 10px 0 13px;
   border-radius: 999px;
   font-size: 14px;
   font-weight: 500;
   color: var(--rf-ink-2);
+  overflow: hidden;
   transition:
     color 150ms,
-    background-color 150ms;
+    background-color 150ms,
+    transform 220ms var(--rf-glide);
+}
+.rf-fmore:active {
+  transform: scale(0.95);
+}
+.rf-fmore svg {
+  transition: transform 560ms var(--rf-spring);
+}
+.rf-fmore[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+/* the new word rolls in from the way the panel is going */
+.rf-fmore-label {
+  display: inline-block;
+  animation: rf-label-down 420ms var(--rf-spring);
+}
+.rf-fmore-label[data-dir="up"] {
+  animation-name: rf-label-up;
+}
+@keyframes rf-label-down {
+  from {
+    opacity: 0;
+    transform: translate3d(0, -9px, 0);
+    filter: blur(2px);
+  }
+}
+@keyframes rf-label-up {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 9px, 0);
+    filter: blur(2px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rf-fmore-label {
+    animation: none;
+  }
 }
 .rf-fmore:hover {
   color: var(--rf-ink);

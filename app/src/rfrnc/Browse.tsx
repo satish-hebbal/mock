@@ -1,5 +1,5 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { Cancel01Icon } from '@hugeicons/core-free-icons'
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { ArrowDown01Icon, Cancel01Icon } from '@hugeicons/core-free-icons'
 import { iconUrl, type Catalog, type Filter } from './data'
 import { Icon } from './Icon'
 import { groupsFor, optionsOf, type Group, type GroupId, type Scope } from './taxonomy'
@@ -38,6 +38,19 @@ function Pill({ label, onClear, title }: { label: string; onClear: () => void; t
   )
 }
 
+const still = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
+const GLIDE = 'cubic-bezier(0.32, 0.72, 0, 1)'
+const springOf = (el: Element) => getComputedStyle(el).getPropertyValue('--rf-spring').trim() || GLIDE
+
+/** a picked chip gives under the finger and springs back, a touch past full size */
+function pop(el: HTMLElement) {
+  if (still()) return
+  el.animate([{ transform: 'scale(1)' }, { transform: 'scale(0.93)', offset: 0.28 }, { transform: 'scale(1.035)', offset: 0.7 }, { transform: 'scale(1)' }], {
+    duration: 440,
+    easing: 'cubic-bezier(0.33, 1, 0.68, 1)',
+  })
+}
+
 /** true once the page has moved well into the feed; flips only at the line, so it rarely renders */
 function useIntoFeed(at = 160) {
   const [into, setInto] = useState(() => window.scrollY > at)
@@ -59,6 +72,75 @@ function useIntoFeed(at = 160) {
   return into
 }
 
+/** A to Z, with everything that doesn't start with a letter under # at the end */
+const AZ_LETTERS = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ', '#']
+function letterOf(name: string): string {
+  const c = name.normalize('NFD').charAt(0).toUpperCase()
+  return c >= 'A' && c <= 'Z' ? c : '#'
+}
+const collator = new Intl.Collator(undefined, { sensitivity: 'base', numeric: true })
+/** letters first in A to Z, then the rest (numbers, symbols) */
+function byName(a: string, b: string): number {
+  const ha = letterOf(a) === '#'
+  const hb = letterOf(b) === '#'
+  return ha !== hb ? (ha ? 1 : -1) : collator.compare(a, b)
+}
+
+/**
+ * The A to Z strip beside the Brands list, as a phone's contacts have it:
+ * tap a letter to glide there, or press and drag along the strip to scrub
+ * through the alphabet, with the letter under the finger shown large beside it.
+ */
+function AZ({ letters, active, onJump }: { letters: Set<string>; active: string; onJump: (l: string, smooth: boolean) => void }) {
+  const ref = useRef<HTMLDivElement>(null)
+  const [scrub, setScrub] = useState<{ l: string; y: number } | null>(null)
+  const last = useRef('')
+  const at = (clientY: number) => {
+    const el = ref.current!
+    const r = el.getBoundingClientRect()
+    const k = Math.max(0, Math.min(AZ_LETTERS.length - 1, Math.floor(((clientY - r.top) / r.height) * AZ_LETTERS.length)))
+    return { l: AZ_LETTERS[k], y: ((k + 0.5) / AZ_LETTERS.length) * r.height }
+  }
+  const move = (clientY: number, smooth: boolean) => {
+    const hit = at(clientY)
+    setScrub(hit)
+    if (hit.l === last.current) return
+    last.current = hit.l
+    onJump(hit.l, smooth)
+    navigator.vibrate?.(4)
+  }
+  return (
+    <div
+      ref={ref}
+      className="rf-az"
+      aria-hidden="true"
+      data-scrub={scrub ? '' : undefined}
+      onPointerDown={(e) => {
+        e.preventDefault()
+        e.currentTarget.setPointerCapture(e.pointerId)
+        last.current = ''
+        move(e.clientY, true)
+      }}
+      onPointerMove={(e) => {
+        if (scrub) move(e.clientY, false)
+      }}
+      onPointerUp={() => setScrub(null)}
+      onPointerCancel={() => setScrub(null)}
+    >
+      {AZ_LETTERS.map((l) => (
+        <span key={l} data-has={letters.has(l) ? '' : undefined} data-on={(scrub?.l ?? active) === l ? '' : undefined}>
+          {l}
+        </span>
+      ))}
+      {scrub && (
+        <b className="rf-az-bubble" key={scrub.l} style={{ top: scrub.y }}>
+          {scrub.l}
+        </b>
+      )}
+    </div>
+  )
+}
+
 export function FilterBar({ cat, s, filter, count, onChange }: { cat: Catalog | null; s: Scope | null; filter: Filter; count: number | null; onChange: (patch: Partial<Filter>) => void }) {
   const groups = useMemo(() => (s ? groupsFor(filter.section).filter((g) => optionsOf(s, g).length) : []), [s, filter.section])
   const [tab, setTab] = useState<TabId | null>(null)
@@ -70,7 +152,6 @@ export function FilterBar({ cat, s, filter, count, onChange }: { cat: Catalog | 
   const into = useIntoFeed()
   const [folded, setFolded] = useState(false)
   const loose = filter.tags.filter((t) => !groups.some((g) => g.tags?.includes(t)))
-  const picked = filter.cats.length + filter.tags.length + filter.apps.length
 
   // a new section is a new set of tabs, all shut
   useEffect(() => {
@@ -131,16 +212,114 @@ export function FilterBar({ cat, s, filter, count, onChange }: { cat: Catalog | 
     if (!brands) return g ? optionsOf(s, g) : []
     const q = find.trim().toLowerCase()
     const on = new Set(lead)
-    return [...s.apps]
-      .filter(([n]) => !q || n.toLowerCase().includes(q))
-      .sort((a, b) => +on.has(b[0]) - +on.has(a[0]) || b[1] - a[1] || a[0].localeCompare(b[0]))
-      .map(([value, count]) => ({ value, count }))
-  }, [s, g, brands, find, lead])
+    const list = [...s.apps].filter(([n]) => !q || n.toLowerCase().includes(q))
+    // folded, the two rows are the most recorded (picks first); opened or
+    // searched, every brand in A to Z, under its letter
+    if (all || q) list.sort((a, b) => byName(a[0], b[0]))
+    else list.sort((a, b) => +on.has(b[0]) - +on.has(a[0]) || b[1] - a[1] || byName(a[0], b[0]))
+    return list.map(([value, count]) => ({ value, count }))
+  }, [s, g, brands, find, lead, all])
+  const lettered = brands && (all || !!find.trim())
   const sel = brands ? filter.apps : g ? selOf(g, filter) : []
 
   // does a third row exist? then the panel offers the rest
   const chips = useRef<HTMLDivElement>(null)
   const [more, setMore] = useState(false)
+  // A to Z: which letters have brands, which one the list is showing, and a jump to one
+  const letters = useMemo(() => new Set(options.map((o) => letterOf(o.value))), [options])
+  const [active, setActive] = useState('A')
+  const onLetters = () => {
+    const el = chips.current
+    if (!el) return
+    let at = ''
+    // the headings pin, so their own offsets lie: read the first chip of each run
+    for (const h of el.querySelectorAll<HTMLElement>('.rf-fletter')) {
+      const first = h.nextElementSibling as HTMLElement | null
+      if (first && first.offsetTop - 40 <= el.scrollTop) at = h.dataset.l!
+      else break
+    }
+    setActive(at || el.querySelector<HTMLElement>('.rf-fletter')?.dataset.l || 'A')
+  }
+  const jump = (L: string, smooth: boolean) => {
+    const el = chips.current
+    // a letter with no brands goes to the next one that has some
+    const want = AZ_LETTERS.slice(AZ_LETTERS.indexOf(L)).find((x) => letters.has(x)) ?? [...letters].pop()
+    const h = el?.querySelector<HTMLElement>(`.rf-fletter[data-l="${want}"]`)
+    if (!el || !h) return
+    const first = h.nextElementSibling as HTMLElement | null
+    el.scrollTo({ top: (first?.offsetTop ?? h.offsetTop) - 34, behavior: smooth && !still() ? 'smooth' : 'auto' })
+    setActive(want!)
+  }
+
+  /*
+   * All / Fewer: the panel's height springs from where it was to where it now
+   * is (measured both sides of the change, FLIP-style). Opening, the chips past
+   * the fold rise in one after another; closing, they fade as the edge passes.
+   */
+  const fromH = useRef<number | null>(null)
+  // an opened list owns the wheel: anywhere over the panel it scrolls the
+  // list, never the page under it (which would also fold the panel away)
+  const panel = useRef<HTMLDivElement>(null)
+  const owns = !!open && (all || !!find)
+  useEffect(() => {
+    const el = panel.current
+    if (!el || !owns) return
+    const onWheel = (e: WheelEvent) => {
+      const list = chips.current
+      // over the list itself the browser scrolls it, and stops at its ends
+      if (!list || list.contains(e.target as Node)) return
+      e.preventDefault()
+      list.scrollTop += e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY
+    }
+    el.addEventListener('wheel', onWheel, { passive: false })
+    return () => el.removeEventListener('wheel', onWheel)
+  }, [owns])
+  // two folded rows always show the first two: a scroll left over from the
+  // open list (or a tab shut mid-scroll) never carries into the folded view
+  useLayoutEffect(() => {
+    if (!all && chips.current) chips.current.scrollTop = 0
+  }, [all, tab])
+  const toggleAll = () => {
+    const el = chips.current
+    if (el) {
+      el.scrollTop = 0
+      fromH.current = el.offsetHeight
+    }
+    setAll((a) => !a)
+  }
+  useLayoutEffect(() => {
+    const el = chips.current
+    const from = fromH.current
+    fromH.current = null
+    if (!el || from === null || still()) return
+    const to = el.offsetHeight
+    if (from === to) return
+    const spring = springOf(el)
+    el.dataset.moving = ''
+    const grow = el.animate([{ height: `${from}px`, maxHeight: `${from}px` }, { height: `${to}px`, maxHeight: `${to}px` }], {
+      // a longer reach takes a little longer, so the spring reads the same
+      duration: Math.min(820, (all ? 520 : 360) + Math.abs(to - from) * 0.6),
+      easing: all ? spring : GLIDE,
+    })
+    grow.onfinish = grow.oncancel = () => delete el.dataset.moving
+    // only the chips crossing the fold move: past the new edge nobody sees them, and a long list would choke on its own stagger
+    const lo = Math.min(from, to) - 2
+    const hi = Math.max(from, to)
+    const past = ([...el.children] as HTMLElement[]).filter((c) => c.offsetTop >= lo && c.offsetTop < hi)
+    past.forEach((c, k) =>
+      all
+        ? c.animate([{ opacity: 0, transform: 'translate3d(0, 10px, 0) scale(0.94)', filter: 'blur(3px)' }, { opacity: 1, transform: 'none', filter: 'none' }], {
+            duration: 520,
+            delay: 60 + Math.min(k, 30) * 14,
+            easing: spring,
+            fill: 'backwards',
+          })
+        : c.animate([{ opacity: 1 }, { opacity: 0, transform: 'translate3d(0, -4px, 0)' }], { duration: 220, easing: 'ease-out', fill: 'forwards' }).finished.then(
+            (a) => a.cancel(),
+            () => {},
+          ),
+    )
+  }, [all])
   useLayoutEffect(() => {
     const el = chips.current
     if (!el) return
@@ -223,27 +402,19 @@ export function FilterBar({ cat, s, filter, count, onChange }: { cat: Catalog | 
               onClick={() => choose('brands')}
             >
               <span className="rf-ftab-label">{BRANDS.label}</span>
-              {filter.apps.length > 0 && <i className="rf-ftab-dot" aria-label={`, ${filter.apps.join(', ')} picked`} />}
+              {filter.apps.length > 0 && (
+                <i className="rf-ftab-dot" aria-label={`, ${filter.apps.join(', ')} picked`}>
+                  {filter.apps.length > 1 ? filter.apps.length : null}
+                </i>
+              )}
             </button>
           )}
         </div>
         <div className="rf-fbar-end">
-          {filter.q && <Pill title="search" label={`“${filter.q}”`} onClear={() => onChange({ q: '' })} />}
-          {filter.apps.length > 0 && (
-            <Pill
-              title={filter.apps.length === 1 ? filter.apps[0] : 'brands'}
-              label={filter.apps.length === 1 ? filter.apps[0] : `${filter.apps.length} brands`}
-              onClear={() => onChange({ apps: [] })}
-            />
-          )}
+          {/* a tag picked from search that no tab here lists still needs a way out */}
           {loose.map((t) => (
             <Pill key={t} title={t} label={t} onClear={() => onChange({ tags: filter.tags.filter((x) => x !== t) })} />
           ))}
-          {picked > 1 && (
-            <button className="rf-fclear" onClick={() => onChange({ tags: [], cats: [], apps: [] })}>
-              Clear all
-            </button>
-          )}
           {count !== null && (
             <span className="rf-fbar-count" aria-live="polite">
               {count.toLocaleString()} recording{count === 1 ? '' : 's'}
@@ -253,7 +424,7 @@ export function FilterBar({ cat, s, filter, count, onChange }: { cat: Catalog | 
       </div>
 
       <div className="rf-fpanel-wrap" aria-hidden={!open}>
-        <div className="rf-fpanel" id="rf-fpanel" role="tabpanel" aria-label={brands ? BRANDS.label : g?.label} data-brands={brands ? '' : undefined}>
+        <div ref={panel} className="rf-fpanel" id="rf-fpanel" data-lenis-prevent={owns ? '' : undefined} role="tabpanel" aria-label={brands ? BRANDS.label : g?.label} data-brands={brands ? '' : undefined}>
           {brands && (
             <input
               className="rf-ffind"
@@ -267,29 +438,47 @@ export function FilterBar({ cat, s, filter, count, onChange }: { cat: Catalog | 
           )}
           {(g || brands) && (
             <>
-              <div ref={chips} className="rf-fchips" data-all={all || find ? '' : undefined} data-dir={dir} key={shown ?? ''}>
+              <div className="rf-fchips-box" data-az={lettered && !find ? '' : undefined}>
+              <div ref={chips} className="rf-fchips" data-all={all || find ? '' : undefined} data-dir={dir} key={shown ?? ''} onScroll={lettered ? onLetters : undefined}>
                 {options.map((o, i) => {
                   const icon = brands && cat ? iconUrl(cat, o.value) : null
+                  const L = letterOf(o.value)
+                  const head = lettered && (i === 0 || letterOf(options[i - 1].value) !== L)
                   return (
+                    <Fragment key={o.value}>
+                    {head && (
+                      <h4 className="rf-fletter" data-l={L}>
+                        {L}
+                      </h4>
+                    )}
                     <button
-                      key={o.value}
                       className="rf-fchip"
                       aria-pressed={sel.includes(o.value)}
                       tabIndex={open ? 0 : -1}
                       style={{ ['--i' as string]: Math.min(i, 18) }}
-                      onClick={() => onChange(brands ? { apps: filter.apps.includes(o.value) ? filter.apps.filter((a) => a !== o.value) : [...filter.apps, o.value] } : toggle(g!, filter, o.value))}
+                      onClick={(e) => {
+                        pop(e.currentTarget)
+                        onChange(brands ? { apps: filter.apps.includes(o.value) ? filter.apps.filter((a) => a !== o.value) : [...filter.apps, o.value] } : toggle(g!, filter, o.value))
+                      }}
                     >
                       {icon && <img src={icon} alt="" width="18" height="18" loading="lazy" />}
                       {o.value}
                       <small>{o.count.toLocaleString()}</small>
                     </button>
+                    </Fragment>
                   )
                 })}
                 {brands && options.length === 0 && <span className="rf-fnone">No brand matches “{find}”.</span>}
               </div>
+              {lettered && !find && <AZ letters={letters} active={active} onJump={jump} />}
+              </div>
               {more && !find && (
-                <button className="rf-fmore" tabIndex={open ? 0 : -1} onClick={() => setAll((a) => !a)} aria-expanded={all}>
-                  {all ? 'Fewer' : `All ${options.length}`}
+                <button className="rf-fmore" tabIndex={open ? 0 : -1} onClick={toggleAll} aria-expanded={all}>
+                  {/* the label rolls over to its new word; the chevron turns with it */}
+                  <span key={all ? 'fewer' : 'all'} className="rf-fmore-label" data-dir={all ? 'up' : 'down'}>
+                    {all ? 'Fewer' : `All ${options.length}`}
+                  </span>
+                  <Icon icon={ArrowDown01Icon} size={14} stroke={2.2} />
                 </button>
               )}
             </>

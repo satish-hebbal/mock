@@ -11,28 +11,18 @@
   display: inline-flex;
   align-items: center;
   padding: 0.12em 0;
-  font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
-  font-weight: 700;
-  letter-spacing: -0.055em;
   line-height: 1;
   color: var(--rf-ink, var(--tx, currentColor));
   user-select: none;
 }
 .rf-logo-mark {
-  display: inline-flex;
-  align-items: baseline;
+  display: block;
 }
-.rf-logo-c {
-  display: inline-block;
-}
-.rf-logo-c[data-flip] {
-  transform: scaleX(-1);
-}
-.rf-logo-v {
-  /* no width at all: the word never changes size, so nothing beside it moves */
-  display: inline-block;
-  width: 0;
-  height: 0;
+/* the word, drawn: Funnel Display Bold from its outlines (funnelMark.ts) */
+.rf-logo-word {
+  display: block;
+  fill: currentColor;
+  overflow: visible;
 }
 /* one layer over the word, 1em to the unit, its origin on the baseline at the word's start */
 .rf-logo-ink {
@@ -68,14 +58,7 @@
   stroke-width: 0.036;
 }
 .rf-logo-dot {
-  width: 0.2em;
-  height: 0.2em;
-  margin-left: 0.09em;
-  border-radius: 50%;
-  background: var(--rf-accent, #a8324c);
-  align-self: flex-end;
-  margin-bottom: 0.05em;
-  transition: transform 420ms var(--rf-ease, cubic-bezier(0.19, 1, 0.22, 1));
+  fill: var(--rf-accent, #a8324c);
 }
 
 @media (hover: hover) {

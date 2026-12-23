@@ -1727,16 +1727,6 @@ a {
   color: var(--rf-ink);
   background: color-mix(in srgb, var(--rf-ink) 7%, transparent);
 }
-.rf-sl-row[data-active]::before {
-  content: "";
-  position: absolute;
-  left: 0;
-  top: 11px;
-  bottom: 11px;
-  width: 3px;
-  border-radius: 3px;
-  background: var(--rf-hue);
-}
 .rf-sl-row[data-t="back"] {
   color: var(--rf-ink);
   font-weight: 600;

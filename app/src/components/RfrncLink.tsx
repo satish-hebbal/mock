@@ -19,7 +19,7 @@ import { Logo } from '../rfrnc/Logo'
 const FAN = ['shots-0838', 'shots-0888', 'shots-0793', 'shots-2202', 'shots-1495']
 // the thumbnails' version (tv in public/rfrnc/index.json): Ribbit's pages don't
 // load the catalog, and the thumbnails are cached for a week
-const TV = 3
+const TV = 4
 
 export function RfrncLink({ size = 'home' }: { size?: 'home' | 'sheet' | 'phone' }) {
   const fan = size === 'phone' ? FAN.slice(1, 4) : FAN

@@ -30,17 +30,25 @@
  * Re-running only redoes thumbnails whose source poster is newer than the output.
  */
 import { createHash } from 'node:crypto'
-import { execFileSync } from 'node:child_process'
+import { execFile, execFileSync } from 'node:child_process'
 import fs from 'node:fs'
+import os from 'node:os'
 import path from 'node:path'
+import { promisify } from 'node:util'
 import sharp from 'sharp'
 
 const APP = path.resolve(import.meta.dirname, '..')
 const SRC = path.resolve(process.argv[2] ?? path.join(APP, 'assets-src/open-ui'))
 const OUT = path.join(APP, 'public/rfrnc')
-const THUMB_W = 420
-const ICON_W = 96
-const JSDELIVR_MAX = 20 * 1024 * 1024
+// the feed is three columns, so a card is ~420 CSS px wide; at this width the
+// phone in it is drawn at the bezel PNG's own resolution
+const THUMB_W = 584
+// logos are drawn up to 62 CSS px (the search panel's trending row): 256 keeps
+// them sharp on a 3x phone, and ICON_V moves their URLs when they're redone
+const ICON_W = 256
+const ICON_V = 2
+// below this an original is too small to stay sharp there, and a better one is looked for
+const SHARP_MIN = 180
 // sharp/libvips cannot open Windows paths past 260 chars, and Open UI's folder
 // names run long; Node's fs can, so every image goes in as a buffer.
 const read = (rel) => fs.readFileSync(path.join(SRC, 'library', rel))
@@ -94,8 +102,9 @@ const slugOf = (s) => createHash('sha1').update(s).digest('hex').slice(0, 10)
  * Thumbnails carry a version: bumping it rebuilds every one, and the client
  * asks for ?v=<version>, so a week of CDN cache on the old files can't serve
  * stale art. 2: standard phones re-framed in Ribbit's own bezel, crops centred.
+ * 4: larger, for the three-column feed, and cut from the video's first frame.
  */
-const THUMB_V = 3
+const THUMB_V = 4
 
 /*
  * Ribbit's iPhone 17 Pro Max, as Shots draws it (src/shots/bezels.ts): a
@@ -144,6 +153,12 @@ function mockupOf(c) {
   return null
 }
 
+/*
+ * Every Apple Watch recording is shot in one mockup too, and nothing else has
+ * its box. The feed leaves them out unless asked, so they are marked.
+ */
+const isWatch = (c) => !!c && c[0] === 155 && c[2] === 690
+
 /** The framed thumbnail's geometry, in its own px: the phone on a transparent tile with room round it. */
 const T = (() => {
   const W = THUMB_W
@@ -175,6 +190,103 @@ function keptRows({ screen: [, y, , h], cut }) {
   return [0, T.H]
 }
 
+/*
+ * The posters are 800px squares, so a phone's screen in one is only 300px
+ * across. The recordings are mostly 2000px and open on the same frame, so the
+ * first frame is the sharper source. It is only used when it really is the
+ * poster's picture (Motion's posters are designed covers, not frames) and has
+ * more pixels; without ffmpeg everything falls back to the poster.
+ *
+ * ffmpeg has to seek in an MP4, so it can't be piped one, and it can't open
+ * Open UI's longest paths on Windows: it reads a short-named copy instead.
+ */
+const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'rfrnc-'))
+const tiny = (b) => sharp(b).resize(64, 64, { fit: 'fill' }).removeAlpha().raw().toBuffer()
+let sharper = 0
+async function sharpest(key, video, poster, posterW) {
+  const tmp = path.join(TMP, `${key}.mp4`)
+  try {
+    fs.writeFileSync(tmp, read(video))
+    const { stdout } = await promisify(execFile)('ffmpeg', ['-v', 'error', '-i', tmp, '-frames:v', '1', '-f', 'image2pipe', '-c:v', 'png', '-'], { encoding: 'buffer', maxBuffer: 1 << 27 })
+    const m = await sharp(stdout).metadata()
+    if (m.width <= posterW || Math.abs(m.width - m.height) > 2) return poster
+    const [a, b] = await Promise.all([tiny(poster), tiny(stdout)])
+    let d = 0
+    for (let i = 0; i < a.length; i++) d += Math.abs(a[i] - b[i])
+    if (d / a.length > 4) return poster
+    sharper++
+    return stdout
+  } catch {
+    return poster
+  } finally {
+    fs.rmSync(tmp, { force: true })
+  }
+}
+
+/*
+ * Some recordings open on a blank screen: an app still loading, a fade up from
+ * white or black. Open UI's poster is that first frame, so the card would be
+ * an empty phone. Each framed poster is measured on its screen (below the
+ * status bar, clear of the rounded corners); if there is next to nothing on
+ * it, a few later frames are measured too and the busiest one is used. Its
+ * time goes into the item as `pt`, so the card's video starts there as well.
+ * Choices are cached in assets-src/rfrnc-frames.json: a number is the frame's
+ * time, null means the poster stays.
+ */
+// v2: every recording is judged on interface detail, not only blank ones
+const framesPath = path.join(APP, 'assets-src/rfrnc-frames-v2.json')
+const frameCache = fs.existsSync(framesPath) ? JSON.parse(fs.readFileSync(framesPath, 'utf8')) : {}
+const BLANK = 6
+async function screenDetail(buf, mock) {
+  try {
+    const { width: W, height: H } = await sharp(buf).metadata()
+    const [x, y, w, h] = mock.screen
+    const y0 = Math.max(0, y + h * 0.08), y1 = Math.min(1000, y + h * 0.95)
+    const box = { left: Math.round(((x + w * 0.07) / 1000) * W), top: Math.round((y0 / 1000) * H), width: Math.round(((w * 0.86) / 1000) * W), height: Math.round(((y1 - y0) / 1000) * H) }
+    if (box.height < 20 || box.width < 20) return 99
+    // edges, not contrast: text, icons and controls are what a screen shows; haze, blur and photos score low
+    const g = await sharp(buf).extract(box).flatten({ background: '#000' }).greyscale().resize(160, 160, { fit: 'fill' }).png().toBuffer()
+    const edges = await sharp(g)
+      .convolve({ width: 3, height: 3, kernel: [0, -1, 0, -1, 4, -1, 0, -1, 0], offset: 128 })
+      .png()
+      .toBuffer()
+    return (await sharp(edges).stats()).channels[0].stdev
+  } catch {
+    return 99
+  }
+}
+async function frameAt(tmp, t) {
+  const { stdout } = await promisify(execFile)('ffmpeg', ['-v', 'error', '-ss', String(t), '-i', tmp, '-frames:v', '1', '-f', 'image2pipe', '-c:v', 'png', '-'], { encoding: 'buffer', maxBuffer: 1 << 27 })
+  return stdout.length ? stdout : null
+}
+let relit = 0
+let judged = 0
+/** The busiest of a few frames after the start, with its time, or null if none has anything on it either. */
+async function liveliest(key, video, mock, only) {
+  const tmp = path.join(TMP, `${key}-f.mp4`)
+  try {
+    fs.writeFileSync(tmp, read(video))
+    const { stdout } = await promisify(execFile)('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', tmp], { encoding: 'utf8' })
+    const dur = Number(stdout.trim()) || 0
+    const times = only != null ? [only] : [0.15, 0.3, 0.45, 0.6, 0.75].map((f) => +(dur * f).toFixed(2)).filter((t) => t > 0.3 && t < dur - 0.2)
+    let best = null
+    for (const t of times) {
+      const f = await frameAt(tmp, t)
+      if (!f) continue
+      const m = await sharp(f).metadata()
+      // a frame only stands in for the poster if it is laid out like one
+      if (Math.abs(m.width - m.height) > 2) return null
+      const d = await screenDetail(f, mock)
+      if (!best || d > best.d) best = { buf: f, t, d }
+    }
+    return best
+  } catch {
+    return null
+  } finally {
+    fs.rmSync(tmp, { force: true })
+  }
+}
+
 let bezelBuf = null
 async function framedThumb(buf, W, H, mock, out) {
   const [x, y, w, h] = mock.screen
@@ -204,7 +316,7 @@ async function framedThumb(buf, W, H, mock, out) {
   const [from, rows] = keptRows(mock)
   await sharp(whole)
     .extract({ left: 0, top: from, width: T.W, height: rows })
-    .webp({ quality: 80, alphaQuality: 90, effort: 5 })
+    .webp({ quality: 74, alphaQuality: 80, effort: 6 })
     .toFile(out)
 }
 
@@ -220,6 +332,7 @@ function centred(c) {
 }
 
 const items = []
+const paths = {}
 const details = {}
 const tagIndex = new Map()
 const tagId = (t) => {
@@ -243,20 +356,44 @@ async function worker() {
     const poster = path.join(SRC, 'library', r.p)
     const out = path.join(OUT, 't', `${key}.webp`)
     const rebuild = stale || !fresh(out, poster)
-    const buf = read(r.p)
+    let buf = read(r.p)
     let crop = Array.isArray(cropCache[key]) || cropCache[key] === null ? cropCache[key] : undefined
     if (crop === undefined || !fresh(out, poster)) {
       crop = r.k === 'motion' ? null : await findCrop(buf)
       cropCache[key] = crop
     }
+    if (rebuild && r.k !== 'motion') buf = await sharpest(key, r.v, buf, (await sharp(buf).metadata()).width)
+    const mock = mockupOf(crop)
+    let redo = rebuild
+    let pt = 0
+    if (mock) {
+      const known = frameCache[key]
+      if (typeof known === 'number') {
+        pt = known
+        if (rebuild) buf = (await liveliest(key, r.v, mock, known))?.buf ?? buf
+      } else if (known === undefined) {
+        // the opening frame keeps its place only if no later moment shows more
+        const own = await screenDetail(buf, mock)
+        const best = await liveliest(key, r.v, mock)
+        const live = best && (best.d > own * 1.05 || own < BLANK) ? best : null
+        frameCache[key] = live ? live.t : null
+        // saved as it goes, so a stopped build keeps what it has judged
+        if (++judged % 100 === 0) fs.writeFileSync(framesPath, JSON.stringify(frameCache))
+        if (live) {
+          buf = live.buf
+          pt = live.t
+          redo = true
+          relit++
+        }
+      }
+    }
     const meta = await sharp(buf).metadata()
     const W = meta.width, H = meta.height
-    const mock = mockupOf(crop)
     const framed = !!mock
     let a, x, fc
     if (mock) {
       framedCount++
-      if (rebuild) await framedThumb(buf, W, H, mock, out)
+      if (redo) await framedThumb(buf, W, H, mock, out)
       const [from, rows] = keptRows(mock)
       a = Math.round((rows / T.W) * 1000)
       // the video is cropped to the same screen the thumbnail was cut from,
@@ -275,7 +412,7 @@ async function worker() {
       x = c || 0
     }
     const { dominant } = await sharp(out).stats()
-    const vbytes = fs.statSync(path.join(SRC, 'library', r.v)).size
+    paths[key] = r.v
     items.push({
       key,
       k: r.k,
@@ -288,9 +425,9 @@ async function worker() {
       x,
       ...(framed ? { f: 1 } : {}),
       ...(fc ? { fc } : {}),
+      ...(pt ? { pt } : {}),
+      ...(isWatch(x) ? { w: 1 } : {}),
       s: Math.round((r.s || 0) * 10) / 10,
-      v: r.v,
-      big: vbytes > JSDELIVR_MAX ? 1 : 0,
       // a framed card sits on the page's own tile colour, so it has none of its own
       bg: framed ? '' : `#${[dominant.r, dominant.g, dominant.b].map((n) => n.toString(16).padStart(2, '0')).join('')}`,
       d8: r.date || 0,
@@ -300,8 +437,10 @@ async function worker() {
   }
 }
 await Promise.all(Array.from({ length: 6 }, worker))
-process.stdout.write(`\r${done}/${media.length} (${framedCount} in the bezel)\n`)
+process.stdout.write(`\r${done}/${media.length} (${framedCount} in the bezel, ${sharper} cut from video, ${relit} first frames swapped for a busier moment)\n`)
+fs.writeFileSync(framesPath, JSON.stringify(frameCache))
 fs.writeFileSync(stampPath, String(THUMB_V))
+fs.rmSync(TMP, { recursive: true, force: true })
 
 /*
  * Icons, for every name that has recordings: the cards, the viewer and the
@@ -375,7 +514,8 @@ for (const section of ['motion', 'appsites']) {
 
 async function download(url) {
   try {
-    const r = await fetch(url, { headers: { 'User-Agent': 'rfrnc-catalog-build' } })
+    // a site that never answers would hold a worker forever
+    const r = await fetch(url, { headers: { 'User-Agent': 'rfrnc-catalog-build' }, signal: AbortSignal.timeout(8000) })
     return r.ok ? Buffer.from(await r.arrayBuffer()) : null
   } catch {
     return null
@@ -400,10 +540,45 @@ function unIco(buf) {
   return best ? Buffer.from(best.data) : null
 }
 
+/** SVG favicons are drawn as pictures big enough to stay sharp; anything else passes through. */
+async function raster(buf) {
+  if (!buf) return null
+  const head = buf.subarray(0, 512).toString('utf8')
+  if (!/<svg[\s>]/i.test(head) && !/^\s*<\?xml/.test(head)) return buf
+  try {
+    return await sharp(buf, { density: 1200 }).resize(512, 512, { fit: 'contain', background: { r: 0, g: 0, b: 0, alpha: 0 } }).png().toBuffer()
+  } catch {
+    return null
+  }
+}
+
+/** The biggest icon a site's web app manifest lists (these are often 512px). */
+async function fromManifest(domain, html) {
+  const href = /<link\b[^>]*rel=["']manifest["'][^>]*>/i.exec(html)?.[0].match(/href=["']([^"']+)["']/i)?.[1]
+  if (!href) return null
+  const base = new URL(href, `https://${domain}/`)
+  const raw = await download(base.href)
+  let list = []
+  try {
+    list = JSON.parse(raw?.toString('utf8') ?? '{}').icons ?? []
+  } catch {
+    return null
+  }
+  const big = list
+    .map((i) => ({ src: i.src, w: Math.max(...String(i.sizes ?? '0').split(/\s+/).map((x) => Number(x.split('x')[0]) || 0)), maskable: /maskable/.test(i.purpose ?? '') }))
+    .filter((i) => i.src && !i.maskable)
+    .sort((a, b) => b.w - a.w)[0]
+  return big ? raster(unIco(await download(new URL(big.src, base).href))) : null
+}
+
 /** The icons a site's own homepage links to, biggest declared first. */
-async function fromHomepage(domain) {
+async function fromHomepage(domain, { og = true, manifest = false } = {}) {
   const html = await download(`https://${domain}/`)
   if (!html) return null
+  if (manifest) {
+    const m = await fromManifest(domain, html.toString('utf8'))
+    if (m && (await size(m)) >= SHARP_MIN) return m
+  }
   const links = [...html.toString('utf8').matchAll(/<link\b[^>]*>/gi)]
     .map((m) => m[0])
     .filter((t) => /rel=["'][^"']*icon[^"']*["']/i.test(t))
@@ -411,13 +586,14 @@ async function fromHomepage(domain) {
     .filter((l) => l.href)
     .sort((x, y) => y.size - x.size)
   for (const l of links) {
-    const buf = unIco(await download(new URL(l.href, `https://${domain}/`).href))
+    const buf = await raster(unIco(await download(new URL(l.href, `https://${domain}/`).href)))
     if (buf && (await size(buf)) >= 32) return buf
   }
+  if (!og) return null
   // no icon at all (a portfolio with rel=icon "data:,", say): its share image
   // is the next most deliberate picture of the brand, cut to its centre
-  const og = /<meta[^>]+property=["']og:image["'][^>]+content=["']([^"']+)["']/i.exec(html.toString('utf8'))?.[1]
-  const img = og ? await download(new URL(og, `https://${domain}/`).href) : null
+  const share = /<meta[^>]+property=["']og:image["'][^>]+content=["']([^"']+)["']/i.exec(html.toString('utf8'))?.[1]
+  const img = share ? await download(new URL(share, `https://${domain}/`).href) : null
   if (!img) return null
   try {
     const m = await sharp(img).metadata()
@@ -439,14 +615,14 @@ async function size(buf) {
     return 0
   }
 }
-async function fromDomain(domain) {
+async function fromDomain(domain, px = 128) {
   const buf = await download(
-    `https://t3.gstatic.com/faviconV2?client=SOCIAL&type=FAVICON&fallback_opts=TYPE,SIZE,URL&url=${encodeURIComponent('https://' + domain)}&size=128`,
+    `https://t3.gstatic.com/faviconV2?client=SOCIAL&type=FAVICON&fallback_opts=TYPE,SIZE,URL&url=${encodeURIComponent('https://' + domain)}&size=${px}`,
   )
   return buf && (await size(buf)) >= 48 ? buf : null
 }
 const norm = (s) => s.toLowerCase().replace(/[^a-z0-9]/g, '')
-async function fromAppStore(name) {
+async function fromAppStore(name, { big = false } = {}) {
   const r = await download(`https://itunes.apple.com/search?term=${encodeURIComponent(name)}&entity=software&limit=5`)
   if (!r) return null
   let results = []
@@ -460,11 +636,104 @@ async function fromAppStore(name) {
     const t = norm(x.trackName ?? '')
     return n.length > 2 && (t === n || t.startsWith(n) || norm(x.sellerName ?? '').startsWith(n))
   })
-  return hit?.artworkUrl512 ? download(hit.artworkUrl512) : null
+  if (!hit?.artworkUrl512) return null
+  // the App Store serves the same artwork at any size its URL names
+  return (big && (await download(hit.artworkUrl512.replace(/\/\d+x\d+bb\.\w+$/, '/1024x1024bb.png')))) || download(hit.artworkUrl512)
 }
 
-/** An icon for `name` as a buffer, from wherever has one, or null. */
+/**
+ * How sharp an image really is, in pixels: the smallest size it can be shrunk
+ * to and grown back from without losing anything. A 256px file that is a
+ * 32px favicon blown up scores 32, so size alone can't pass a blurry one off
+ * as an upgrade.
+ */
+async function sharpness(buf) {
+  try {
+    const n = Math.min(await size(buf), 512)
+    if (!n) return 0
+    const base = await sharp(buf).resize(n, n, { fit: 'fill' }).flatten({ background: '#808080' }).removeAlpha().raw().toBuffer()
+    for (const s of [16, 24, 32, 48, 64, 96, 128, 180, 256, 384]) {
+      if (s >= n) break
+      const back = await sharp(base, { raw: { width: n, height: n, channels: 3 } }).resize(s, s, { kernel: 'lanczos3' }).resize(n, n, { kernel: 'lanczos3' }).raw().toBuffer()
+      let d = 0
+      for (let i = 0; i < base.length; i++) d += Math.abs(base[i] - back[i])
+      if (d / base.length < 2.2) return s
+    }
+    return n
+  } catch {
+    return 0
+  }
+}
+
+/** Whether two pictures show the same mark: compared small, on white, cropped to what's drawn. */
+async function looksLike(a, b) {
+  const tiny = async (buf) => {
+    const flat = await sharp(buf).flatten({ background: '#ffffff' }).png().toBuffer()
+    const t = await sharp(flat).trim({ threshold: 12 }).toBuffer().catch(() => flat)
+    return sharp(t).resize(20, 20, { fit: 'fill' }).removeAlpha().raw().toBuffer()
+  }
+  try {
+    const [x, y] = await Promise.all([tiny(a), tiny(b)])
+    let d = 0
+    for (let i = 0; i < x.length; i++) d += Math.abs(x[i] - y[i])
+    return d / x.length / 255 < 0.2
+  } catch {
+    return false
+  }
+}
+
+// the App Store search allows ~20 calls a minute: upgrades queue for it
+let storeTurn = Promise.resolve()
+const storeSlot = () => (storeTurn = storeTurn.then(() => new Promise((r) => setTimeout(r, 3200))))
+
+/**
+ * A sharper copy of a logo whose original is too small, from (in order) the
+ * brand's own web app manifest and homepage icons, Google's favicon service
+ * at 256px, and the App Store at 1024px. The site's own icons are trusted as
+ * the brand's; an App Store match goes by name, so it's kept only if it looks
+ * like the logo it replaces. Whatever is sharpest wins, if it's sharper than
+ * what was there.
+ */
+async function sharpLogo(name, buf) {
+  // flat logos shrink without loss, so sharpness only ranks candidates; size decides who needs one
+  if (buf && (await size(buf)) >= SHARP_MIN) return buf
+  const have = buf ? await sharpness(buf) : 0
+  const cached = path.join(ICON_CACHE, `${slugOf(name)}@hi.png`)
+  if (fs.existsSync(cached)) return fs.readFileSync(cached)
+  if (misses[`hi:${name}`] || distrusted.has(name)) return buf
+  const domain = known.get(name)?.domain
+  const found = []
+  if (domain) {
+    found.push(await fromHomepage(domain, { og: false, manifest: true }), await fromDomain(domain, 256))
+  }
+  await storeSlot()
+  const store = await fromAppStore(name, { big: true })
+  if (store && buf && (await looksLike(store, buf))) found.push(store)
+  // the biggest real image wins, as long as it is a real step up; sharpness breaks ties
+  let best = null
+  let bestPx = Math.max(buf ? await size(buf) : 0, SHARP_MIN - 1)
+  let bestS = have
+  for (const f of found) {
+    if (!f) continue
+    const px = await size(f)
+    const s = await sharpness(f)
+    if (px > bestPx || (px === bestPx && s > bestS)) [best, bestPx, bestS] = [f, px, s]
+  }
+  if (!best) {
+    misses[`hi:${name}`] = true
+    return buf
+  }
+  fs.writeFileSync(cached, await sharp(best).png().toBuffer())
+  upgraded.push(`${name} ${buf ? await size(buf) : 0}px→${bestPx}px`)
+  return best
+}
+const upgraded = []
+
+/** An icon for `name` as a buffer, from wherever has one, sharp enough for its biggest use, or null. */
 async function iconFor(name) {
+  return sharpLogo(name, await iconFrom(name))
+}
+async function iconFrom(name) {
   if (icons[name] && !distrusted.has(name)) {
     const own = unIco(read(icons[name]))
     if (own && (await size(own))) return own
@@ -510,7 +779,14 @@ async function iconWorker() {
   for (let name; (name = iconQueue.shift()); ) {
     const file = `${slugOf(name)}.webp`
     const out = path.join(OUT, 't/i', file)
-    if (!fs.existsSync(out) || stale || !icons[name] || distrusted.has(name)) {
+    // read from a buffer: sharp(path) keeps the file open on Windows, and the rewrite below then fails
+    const small = fs.existsSync(out) && ((await sharp(fs.readFileSync(out)).metadata()).width ?? 0) < ICON_W
+    // a small source not yet looked past gets another try, even when its webp is already full size
+    const lowSource =
+      !fs.existsSync(path.join(ICON_CACHE, `${slugOf(name)}@hi.png`)) &&
+      !misses[`hi:${name}`] &&
+      (await size((await iconFrom(name)) ?? Buffer.alloc(0))) < SHARP_MIN
+    if (!fs.existsSync(out) || small || lowSource || stale || !icons[name] || distrusted.has(name)) {
       const before = fs.existsSync(path.join(ICON_CACHE, `${slugOf(name)}.png`))
       const buf = await iconFor(name)
       if (!buf) {
@@ -519,10 +795,15 @@ async function iconWorker() {
       }
       if (!before && fs.existsSync(path.join(ICON_CACHE, `${slugOf(name)}.png`))) fetched++
       try {
-        await sharp(buf).resize(ICON_W, ICON_W, { fit: 'contain', background: { r: 0, g: 0, b: 0, alpha: 0 } }).webp({ quality: 85 }).toFile(out)
+        const webp = await sharp(buf)
+          .resize(ICON_W, ICON_W, { fit: 'contain', background: { r: 0, g: 0, b: 0, alpha: 0 }, kernel: 'lanczos3' })
+          .webp({ quality: 90, alphaQuality: 100, effort: 5 })
+          .toBuffer()
+        fs.writeFileSync(out, webp)
       } catch (err) {
         if (process.env.RFRNC_DEBUG) console.log(`\nunreadable icon: ${name}: ${err.message}`)
-        continue
+        // a failed rewrite still leaves the old logo, which beats none
+        if (!fs.existsSync(out)) continue
       }
     }
     apps[name].i = file
@@ -534,8 +815,8 @@ const noIcon = names.filter((n) => !apps[n]?.i)
 
 items.sort((a, b) => b.d8 - a.d8)
 const index = {
-  sha,
   tv: THUMB_V,
+  iv: ICON_V,
   // where the screen and the phone sit inside a framed thumbnail, so the grid
   // and the viewer can lay a video and the bezel over it in the same place
   frame: { W: T.W, H: T.H, phone: T.phone, screen: T.screen, r: T.r, bezel: '/bezzles/iPhone%2017%20Pro%20Max.png' },
@@ -549,7 +830,10 @@ fs.writeFileSync(path.join(OUT, 'details.json'), JSON.stringify(details))
 fs.writeFileSync(cropCachePath, JSON.stringify(cropCache))
 
 const kb = (f) => Math.round(fs.statSync(path.join(OUT, f)).size / 1024)
+// where each recording lives in the local library: for the dev server and the media scripts only, never published
+fs.writeFileSync(path.join(APP, 'assets-src/rfrnc-paths.json'), JSON.stringify(paths))
 console.log(`${items.length} items, ${Object.keys(apps).length} apps, ${tagIndex.size} tags @ ${sha.slice(0, 7)}`)
 console.log(`icons: ${names.length - noIcon.length}/${names.length} names (${fetched} downloaded this run)`)
+if (upgraded.length) console.log(`sharper logos: ${upgraded.join(', ')}`)
 if (noIcon.length) console.log(`no icon anywhere: ${noIcon.join(', ')}`)
 console.log(`index.json ${kb('index.json')} KB, details.json ${kb('details.json')} KB`)

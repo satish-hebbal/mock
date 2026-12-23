@@ -1,7 +1,8 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { formatDuration, iconUrl, itemPath, thumbUrl, type Catalog, type Item } from './data'
+import { bareAspect, bareImgStyle, bareRadiusPx, cutSide, frameOf, formatDuration, iconUrl, itemPath, thumbUrl, type Catalog, type Item } from './data'
 import { PlayingMedia } from './Media'
 import { CAPTION_H, layout, visible } from './masonry'
+import { isMoving, onMoving } from './scroll'
 
 /**
  * The feed: a virtual masonry over the whole filtered catalog.
@@ -42,7 +43,7 @@ export function Grid({
     return () => ro.disconnect()
   }, [])
 
-  const L = useMemo(() => (width ? layout(items, width) : null), [items, width])
+  const L = useMemo(() => (width ? layout(items, width, (it) => (it.f ? bareAspect(cat.frame, it) : it.a)) : null), [items, width, cat])
 
   // where the grid starts on the page, so window scroll can be turned into grid space
   useLayoutEffect(() => {
@@ -129,21 +130,46 @@ const Card = memo(function Card({
     if (img?.complete && img.naturalWidth) img.dataset.loaded = ''
   }, [])
 
-  const enter = () => {
-    if (!canHover) return
-    timer.current = window.setTimeout(() => setHover(true), 140)
-  }
+  // under the pointer, but only once the page is still: a card passing by
+  // mid-scroll never starts its video, and one that is playing stops
+  const off = useRef<(() => void) | null>(null)
   const leave = () => {
     clearTimeout(timer.current)
+    off.current?.()
+    off.current = null
     setHover(false)
   }
-  useEffect(() => () => clearTimeout(timer.current), [])
+  const enter = () => {
+    if (!canHover) return
+    leave()
+    const arm = () => (timer.current = window.setTimeout(() => setHover(true), 140))
+    off.current = onMoving((moving) => {
+      clearTimeout(timer.current)
+      if (moving) setHover(false)
+      else arm()
+    })
+    if (!isMoving()) arm()
+  }
+  useEffect(
+    () => () => {
+      clearTimeout(timer.current)
+      off.current?.()
+    },
+    [],
+  )
 
   return (
     <a
       href={itemPath(it)}
       className="rf-card"
-      style={{ transform: `translate3d(${x}px, ${y}px, 0)`, width: w, height: h }}
+      data-framed={it.f ? '' : undefined}
+      style={{
+        transform: `translate3d(${x}px, ${y}px, 0)`,
+        width: w,
+        height: h,
+        // the screen's own corner at this width: the card and its hover block both follow it
+        ['--rf-r' as string]: it.f ? `${bareRadiusPx(cat.frame, w)}px` : undefined,
+      }}
       data-hidden={hidden ? '' : undefined}
       onPointerEnter={enter}
       onPointerLeave={leave}
@@ -154,10 +180,11 @@ const Card = memo(function Card({
         onOpen(it, media.current)
       }}
     >
-      <div ref={media} className="rf-card-media" data-framed={it.f ? '' : undefined} style={{ height: h - CAPTION_H, background: it.bg || undefined }}>
+      <div ref={media} className="rf-card-media" data-framed={it.f ? '' : undefined} data-cut={cutSide(it)} style={{ height: h - CAPTION_H, background: it.bg || undefined, }}>
         <img
           ref={imgRef}
           src={thumbUrl(it)}
+          style={it.f ? bareImgStyle(frameOf(cat.frame, it)) : undefined}
           alt={it.t}
           loading="lazy"
           decoding="async"
@@ -166,19 +193,31 @@ const Card = memo(function Card({
         />
         {hover && <HoverPreview cat={cat} it={it} />}
         {it.s > 0 && <span className="rf-card-dur">{formatDuration(it.s)}</span>}
-        {/* the title sits on a dark scrim with a blur that ramps up under it, so
-            it reads over a white screen as well as a black one */}
-        <span className="rf-card-shade" aria-hidden="true">
-          <i />
-          <i />
-          <i />
-          <i />
-        </span>
-        <span className="rf-card-title">{it.t}</span>
+        {/* a phone keeps its screen clear: its title goes in the caption below.
+            Anything else gets the title on a dark scrim with a blur that ramps
+            up under it, so it reads over a white frame as well as a black one */}
+        {!it.f && (
+          <>
+            <span className="rf-card-shade" aria-hidden="true">
+              <i />
+              <i />
+              <i />
+              <i />
+            </span>
+            <span className="rf-card-title">{it.t}</span>
+          </>
+        )}
       </div>
       <div className="rf-card-cap">
         {icon ? <img className="rf-app-icon" src={icon} alt="" loading="lazy" decoding="async" /> : <span className="rf-app-icon rf-app-initial">{it.n.charAt(0)}</span>}
-        <span className="rf-card-app">{it.n}</span>
+        <span className="rf-card-cap-text">
+          <span className="rf-card-app">{it.n}</span>
+          {it.f ? (
+            <span className="rf-card-cap-title" aria-hidden="true">
+              {it.t}
+            </span>
+          ) : null}
+        </span>
       </div>
     </a>
   )
@@ -195,7 +234,7 @@ function HoverPreview({ cat, it }: { cat: Catalog; it: Item }) {
   const [on, setOn] = useState(false)
   return (
     <div className="rf-card-preview" data-on={on ? '' : undefined}>
-      <PlayingMedia cat={cat} it={it} onPlaying={() => setOn(true)} />
+      <PlayingMedia cat={cat} it={it} bare onPlaying={() => setOn(true)} />
     </div>
   )
 }

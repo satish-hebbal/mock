@@ -1,4 +1,4 @@
-import { cropStyle, frameOf, phoneStyle, screenStyle, videoUrl, type Catalog, type Item } from './data'
+import { bareScreenStyle, cropStyle, frameOf, phoneStyle, screenStyle, videoUrl, type Catalog, type Item } from './data'
 
 /**
  * A recording, playing in the box its thumbnail occupies.
@@ -17,21 +17,34 @@ export function PlayingMedia({
   onPlaying,
   onPause,
   onLoadedMetadata,
+  bare = false,
 }: {
   cat: Catalog
   it: Item
+  /** the feed's card: the screen alone, no bezel */
+  bare?: boolean
   videoRef?: React.Ref<HTMLVideoElement>
   onPlaying?: () => void
   onPause?: () => void
   onLoadedMetadata?: React.ReactEventHandler<HTMLVideoElement>
 }) {
+  // a recording that opens blank starts (and loops back) where its card's picture is
+  const start = it.pt ?? 0
   const video = (
     <video
       ref={videoRef}
-      src={videoUrl(cat, it)}
+      src={start ? `${videoUrl(cat, it)}#t=${start}` : videoUrl(cat, it)}
       style={cropStyle(it)}
       muted
-      loop
+      loop={!start}
+      onEnded={
+        start
+          ? (e) => {
+              e.currentTarget.currentTime = start
+              void e.currentTarget.play().catch(() => {})
+            }
+          : undefined
+      }
       playsInline
       autoPlay
       preload="auto"
@@ -42,6 +55,12 @@ export function PlayingMedia({
   )
   if (!it.f) return <div className="rf-media-fill">{video}</div>
   const f = frameOf(cat.frame, it)
+  if (bare)
+    return (
+      <div className="rf-media-screen" style={bareScreenStyle(f)}>
+        {video}
+      </div>
+    )
   return (
     <>
       <div className="rf-media-screen" style={screenStyle(f)}>

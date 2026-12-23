@@ -14,13 +14,25 @@ const { version } = JSON.parse(readFileSync(new URL('./package.json', import.met
  * /rfrnc to index.html, so its routes are pointed at the right page here, as
  * vercel.json does in production.
  *
- * The videos are not in public/: in production they come from jsDelivr, and
- * in dev they are streamed straight out of the local Open UI checkout so
- * nothing has to go over the network. Range requests are honoured because a
- * <video> will not seek without them.
+ * The videos are not in public/: in production they come from rfrnc's media
+ * repo through jsDelivr, and in dev /rfrnc-media/<key>.mp4 is streamed from
+ * disk: the re-encoded copy if there is one, else the original (found through
+ * the private assets-src/rfrnc-paths.json). Range requests are honoured
+ * because a <video> will not seek without them.
  */
 function rfrncDev(): Plugin {
-  const library = resolve(import.meta.dirname, 'assets-src/open-ui/library')
+  const assets = resolve(import.meta.dirname, 'assets-src')
+  const library = resolve(assets, 'open-ui/library')
+  const encoded = resolve(assets, 'rfrnc-media')
+  const pathsFile = resolve(assets, 'rfrnc-paths.json')
+  let paths: Record<string, string> | null = null
+  const fileFor = (key: string) => {
+    const local = resolve(encoded, `${key}.mp4`)
+    if (existsSync(local)) return local
+    paths ??= existsSync(pathsFile) ? JSON.parse(readFileSync(pathsFile, 'utf8')) : {}
+    const v = paths?.[key]
+    return v ? resolve(library, v) : null
+  }
   return {
     name: 'rfrnc-dev',
     apply: 'serve',
@@ -32,8 +44,9 @@ function rfrncDev(): Plugin {
           return next()
         }
         if (!url.pathname.startsWith('/rfrnc-media/')) return next()
-        const file = resolve(library, decodeURIComponent(url.pathname.slice('/rfrnc-media/'.length)))
-        if (!file.startsWith(library + sep) || !existsSync(file)) {
+        const key = /^\/rfrnc-media\/([a-z]+-[\w-]+)\.mp4$/.exec(url.pathname)?.[1]
+        const file = key ? fileFor(key) : null
+        if (!file || !(file.startsWith(library + sep) || file.startsWith(encoded + sep)) || !existsSync(file)) {
           res.statusCode = 404
           return res.end()
         }

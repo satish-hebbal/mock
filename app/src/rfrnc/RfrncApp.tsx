@@ -1,7 +1,14 @@
-import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
-import { applyFilter, iconUrl, itemPath, keyFromPath, loadCatalog, loadDetails, SECTIONS, type Catalog, type Filter, type Item, type Section } from './data'
+import { useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { Cancel01Icon, Moon02Icon, Search01Icon, Sun03Icon } from '@hugeicons/core-free-icons'
+import { FilterBar } from './Browse'
+import { applyFilter, fromPick, iconUrl, type Pick as PickPatch, itemPath, keyFromPath, loadCatalog, loadDetails, SECTIONS, type Catalog, type Filter, type Item } from './data'
 import { Grid } from './Grid'
+import { Icon } from './Icon'
 import { Logo } from './Logo'
+import { holdScroll, startScroll, toTop } from './scroll'
+import { SearchPanel, type Pane } from './SearchPanel'
+import { Sections } from './Sections'
+import { groupOfTag, scopeOf } from './taxonomy'
 import { Viewer } from './Viewer'
 
 /**
@@ -14,7 +21,7 @@ import { Viewer } from './Viewer'
  * "close" no matter how far you have stepped.
  */
 
-const EMPTY: Filter = { section: 'all', q: '', tag: '', app: '' }
+const EMPTY: Filter = { section: 'all', q: '', tags: [], app: '', cats: [], watch: false }
 
 function filterFromUrl(): Filter {
   const p = new URLSearchParams(location.search)
@@ -22,8 +29,10 @@ function filterFromUrl(): Filter {
   return {
     section: s === 'shots' || s === 'appsites' || s === 'motion' ? s : 'all',
     q: p.get('q') ?? '',
-    tag: p.get('tag') ?? '',
+    tags: p.getAll('tag'),
     app: p.get('app') ?? '',
+    cats: p.getAll('cat'),
+    watch: p.has('watch'),
   }
 }
 
@@ -31,8 +40,10 @@ function searchFor(f: Filter) {
   const p = new URLSearchParams()
   if (f.section !== 'all') p.set('s', f.section)
   if (f.q) p.set('q', f.q)
-  if (f.tag) p.set('tag', f.tag)
+  for (const t of f.tags) p.append('tag', t)
   if (f.app) p.set('app', f.app)
+  for (const c of f.cats) p.append('cat', c)
+  if (f.watch) p.set('watch', '1')
   const s = p.toString()
   return s ? `?${s}` : ''
 }
@@ -50,7 +61,8 @@ export function RfrncApp() {
   const ignorePop = useRef(false)
   const filterRef = useRef(filter)
   filterRef.current = filter
-  const search = useRef<HTMLInputElement>(null)
+  const find = useRef<HTMLButtonElement>(null)
+  const [panel, setPanel] = useState<{ start: Pane } | null>(null)
 
   useEffect(() => {
     loadCatalog().then(
@@ -73,7 +85,7 @@ export function RfrncApp() {
 
   // typing stays instant; the 2,500-item filter and relayout run at lower priority
   const deferred = useDeferredValue(filter)
-  const items = useMemo(() => (cat ? applyFilter(cat.items, deferred) : []), [cat, deferred])
+  const items = useMemo(() => (cat ? applyFilter(cat.items, deferred, (t) => groupOfTag(deferred.section, t)?.id ?? t) : []), [cat, deferred])
 
   // filters write to the URL in place. Until the catalog is in, the path is
   // left as it came: it may be a recording's link, which opens once it loads.
@@ -140,17 +152,26 @@ export function RfrncApp() {
     return () => window.removeEventListener('popstate', onPop)
   }, [cat])
 
-  // "/" focuses search, the way most feeds do it
+  // "/" or Cmd/Ctrl+K opens search, the way most libraries do it
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === '/' && !open && document.activeElement?.tagName !== 'INPUT') {
+      const typing = /^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName ?? '')
+      if (((e.key === '/' && !typing) || (e.key.toLowerCase() === 'k' && (e.metaKey || e.ctrlKey))) && !open && !panel) {
         e.preventDefault()
-        search.current?.focus()
+        setPanel({ start: 'trending' })
       }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [open])
+  }, [open, panel])
+
+  useEffect(startScroll, [])
+  useEffect(() => holdScroll(!!open || !!panel), [open, panel])
+
+  // each section has its own colour: the open tab, the glow and the picked tag all read it
+  useLayoutEffect(() => {
+    document.documentElement.dataset.rfSection = filter.section
+  }, [filter.section])
 
   const header = useRef<HTMLElement>(null)
   useHideOnScroll(header)
@@ -158,80 +179,74 @@ export function RfrncApp() {
   const update = (patch: Partial<Filter>) => {
     setFilter((f) => ({ ...f, ...patch }))
     // a new filter is a new feed: start it at the top
-    if (window.scrollY > 0) window.scrollTo({ top: 0 })
+    if (window.scrollY > 0) toTop()
   }
 
-  const fromViewer = (patch: Partial<Filter>) => {
+  const fromViewer = (patch: PickPatch) => {
     setCloseSignal((n) => n + 1)
-    update({ ...EMPTY, ...patch })
+    update({ ...EMPTY, ...fromPick(patch) })
   }
 
-  // the chips follow the section: Motion's tags are not Screens' tags
-  const tagChips = useMemo(() => {
-    if (!cat) return []
-    const counts = new Map<string, number>()
-    for (const x of cat.items) if (filter.section === 'all' || x.k === filter.section) for (const t of x.tags) counts.set(t, (counts.get(t) ?? 0) + 1)
-    const top = [...counts].sort((a, b) => b[1] - a[1]).slice(0, 36).map(([t]) => t)
-    return filter.tag && !top.includes(filter.tag) ? [filter.tag, ...top] : top
-  }, [cat, filter.section, filter.tag])
+  // every count the menus and the browse band show, for the open section
+  const scope = useMemo(() => (cat ? scopeOf(cat, filter.section, filter.watch) : null), [cat, filter.section, filter.watch])
 
-  const sectionCounts = useMemo(() => {
-    const c: Record<string, number> = { all: 0, shots: 0, appsites: 0, motion: 0 }
-    if (cat)
-      for (const x of cat.items) {
-        c.all++
-        c[x.k]++
-      }
-    return c
-  }, [cat])
+  // a pick in the search panel is a new search: it replaces what was there
+  const pick = (patch: PickPatch) => update({ ...EMPTY, ...fromPick(patch) })
+  const closePanel = useCallback(() => {
+    setPanel(null)
+    find.current?.focus({ preventScroll: true })
+  }, [])
 
   const stale = deferred !== filter
+
+  // the feed follows the tab: it slides in a little from the side the tab moved to
+  const main = useRef<HTMLElement>(null)
+  const shown = useRef(deferred.section)
+  useLayoutEffect(() => {
+    if (shown.current === deferred.section) return
+    const at = (id: string) => SECTIONS.findIndex((s) => s.id === id)
+    const dx = at(deferred.section) > at(shown.current) ? 28 : -28
+    shown.current = deferred.section
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    main.current?.animate([{ opacity: 0, transform: `translate3d(${dx}px,0,0)` }, { opacity: 1, transform: 'none' }], { duration: 320, easing: 'cubic-bezier(.32,.72,0,1)' })
+  }, [deferred.section])
 
   return (
     <div className="rf">
       <header ref={header} className="rf-head">
-        <div className="rf-head-row">
-          <a
-            href="/rfrnc"
-            className="rf-home rf-logo-host"
-            onClick={(e) => {
-              e.preventDefault()
-              update(EMPTY)
-            }}
-          >
-            <Logo />
-          </a>
-
-          <label className="rf-search">
-            <svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-              <circle cx="8.5" cy="8.5" r="5.75" />
-              <path d="M13 13l4.5 4.5" strokeLinecap="round" />
-            </svg>
-            <input
-              ref={search}
-              type="search"
-              value={filter.q}
-              placeholder="Search apps, patterns, gestures"
-              aria-label="Search"
-              enterKeyHint="search"
-              onChange={(e) => update({ q: e.target.value })}
-              onKeyDown={(e) => {
-                if (e.key === 'Escape') {
-                  if (filter.q) update({ q: '' })
-                  else e.currentTarget.blur()
-                }
+        <div className="rf-head-bg" aria-hidden="true" />
+        <div className="rf-bar">
+          <div className="rf-bar-start">
+            <a
+              href="/rfrnc"
+              className="rf-home rf-logo-host"
+              onClick={(e) => {
+                e.preventDefault()
+                update(EMPTY)
               }}
-            />
-            {!filter.q && <kbd>/</kbd>}
-          </label>
+            >
+              <Logo />
+            </a>
+            <Sections value={filter.section} onChange={(section) => update({ section, tags: [], cats: [], watch: false })} />
+          </div>
+
+          {/* a field to look at, a panel to search in (SearchPanel) */}
+          <div className="rf-find">
+            <button ref={find} className="rf-find-btn" onClick={() => setPanel({ start: 'trending' })} aria-haspopup="dialog" aria-label={filter.q ? `Search: ${filter.q}` : 'Search'}>
+              <Icon icon={Search01Icon} size={19} />
+              <span className={filter.q ? 'rf-find-q' : 'rf-find-ph'}>{filter.q || 'Search apps, screens, UI elements…'}</span>
+              {!filter.q && <kbd>/</kbd>}
+            </button>
+            {filter.q && (
+              <button className="rf-find-x" onClick={() => update({ q: '' })} aria-label="Clear search">
+                <Icon icon={Cancel01Icon} size={14} stroke={2.3} />
+              </button>
+            )}
+          </div>
 
           <div className="rf-head-actions">
             <button className="rf-icon-btn" onClick={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))} aria-label={theme === 'dark' ? 'Light theme' : 'Dark theme'} title={theme === 'dark' ? 'Light theme' : 'Dark theme'}>
-              {theme === 'dark' ? (
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round"><circle cx="12" cy="12" r="4.2" /><path d="M12 2.5v2M12 19.5v2M4.6 4.6L6 6M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4L6 18M18 6l1.4-1.4" /></svg>
-              ) : (
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinejoin="round"><path d="M20.5 14.5A8.5 8.5 0 0 1 9.5 3.5a8.5 8.5 0 1 0 11 11z" /></svg>
-              )}
+              <Icon icon={theme === 'dark' ? Sun03Icon : Moon02Icon} size={20} />
             </button>
             <a className="rf-ribbit" href="/" title="Ribbit: free mockup tools">
               <img src="/frog-logo.svg" alt="" width="18" height="16" />
@@ -240,33 +255,10 @@ export function RfrncApp() {
           </div>
         </div>
 
-        <div className="rf-head-row rf-filters">
-          <div className="rf-tabs" role="tablist">
-            {SECTIONS.map((s) => (
-              <button
-                key={s.id}
-                role="tab"
-                aria-selected={filter.section === s.id}
-                className="rf-tab"
-                onClick={() => update({ section: s.id as Section | 'all', tag: '' })}
-              >
-                {s.label}
-                {cat && <small>{sectionCounts[s.id].toLocaleString()}</small>}
-              </button>
-            ))}
-          </div>
-          <div className="rf-chips">
-            {tagChips.map((t) => (
-              <button key={t} className="rf-chip" data-on={filter.tag === t ? '' : undefined} onClick={() => update({ tag: filter.tag === t ? '' : t })}>
-                {t}
-                {filter.tag === t && <span aria-hidden="true">×</span>}
-              </button>
-            ))}
-          </div>
-        </div>
+        <FilterBar s={scope} filter={filter} count={cat ? items.length : null} onChange={update} />
       </header>
 
-      <main className="rf-main" data-stale={stale ? '' : undefined}>
+      <main ref={main} className="rf-main" data-stale={stale ? '' : undefined}>
         {cat && filter.app && (
           <div className="rf-app-banner">
             {iconUrl(cat, filter.app) ? <img src={iconUrl(cat, filter.app)!} alt="" /> : <span className="rf-app-initial">{filter.app.charAt(0)}</span>}
@@ -299,6 +291,8 @@ export function RfrncApp() {
         )}
       </main>
 
+      {cat && panel && <SearchPanel cat={cat} section={filter.section} q={filter.q} start={panel.start} onPick={pick} onClose={closePanel} />}
+
       {cat && it && (
         <Viewer
           key="viewer"
@@ -308,8 +302,8 @@ export function RfrncApp() {
           from={open!.from}
           onClose={closed}
           onGo={go}
-          onApp={(app) => fromViewer({ app })}
-          onTag={(tag) => fromViewer({ tag, section: it.k })}
+          onApp={(app) => fromViewer({ app, watch: !!it.w })}
+          onTag={(tag) => fromViewer({ tag, section: it.k, watch: !!it.w })}
           closeSignal={closeSignal}
         />
       )}

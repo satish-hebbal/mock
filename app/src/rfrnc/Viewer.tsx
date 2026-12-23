@@ -1,7 +1,8 @@
+import { ArrowLeft01Icon, ArrowRight01Icon, Cancel01Icon, PauseIcon, PlayIcon } from '@hugeicons/core-free-icons'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import {
+  cutSide,
   formatDuration,
-  guideUrl,
   iconUrl,
   itemPath,
   loadDetails,
@@ -9,6 +10,7 @@ import {
   type Catalog,
   type Item,
 } from './data'
+import { Icon } from './Icon'
 import { PlayingMedia } from './Media'
 
 /**
@@ -81,7 +83,7 @@ export function Viewer({
       const a = from.getBoundingClientRect()
       const b = f.getBoundingClientRect()
       if (a.width && b.width) {
-        f.animate([{ transform: flight(a, b), borderRadius: '12px' }, { transform: 'none' }], { duration: 420, easing: EASE })
+        f.animate([{ transform: flight(a, b), borderRadius: '22px' }, { transform: 'none' }], { duration: 420, easing: EASE })
         return
       }
     }
@@ -104,7 +106,7 @@ export function Viewer({
     )
     r.querySelector<HTMLElement>('.rf-v-scrim')!.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 300, easing: 'ease-out', fill: 'forwards' })
     const anim = onScreen
-      ? f.animate([{ transform: 'none' }, { transform: flight(a!, b), borderRadius: '12px' }], { duration: 340, easing: EASE, fill: 'forwards' })
+      ? f.animate([{ transform: 'none' }, { transform: flight(a!, b), borderRadius: '22px' }], { duration: 340, easing: EASE, fill: 'forwards' })
       : f.animate([{ opacity: 1 }, { opacity: 0, transform: 'scale(0.96)' }], { duration: 200, easing: 'ease-in', fill: 'forwards' })
     anim.onfinish = done
   }, [it, onClose])
@@ -148,7 +150,7 @@ export function Viewer({
   const swipe = useSwipe(sheet, frame, { onClose: close, onNext: next ? () => onGo(next) : null, onPrev: prev ? () => onGo(prev) : null })
 
   return (
-    <div ref={root} className="rf-viewer" role="dialog" aria-modal="true" aria-label={it.t} tabIndex={-1}>
+    <div ref={root} className="rf-viewer" role="dialog" aria-modal="true" aria-label={it.t} tabIndex={-1} data-lenis-prevent="">
       <div className="rf-v-scrim" onClick={close} />
       <div ref={sheet} className="rf-v-sheet" onClick={(e) => e.target === e.currentTarget && close()}>
         <div className="rf-v-stage" onClick={(e) => e.target === e.currentTarget && close()} {...swipe}>
@@ -158,16 +160,16 @@ export function Viewer({
       </div>
 
       <button className="rf-v-close rf-v-fade" onClick={close} aria-label="Close">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><path d="M6 6l12 12M18 6L6 18" /></svg>
+        <Icon icon={Cancel01Icon} size={20} stroke={2.2} />
       </button>
       {prev && (
         <button className="rf-v-nav prev rf-v-fade" onClick={() => onGo(prev)} aria-label="Previous">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M15 5l-7 7 7 7" /></svg>
+          <Icon icon={ArrowLeft01Icon} size={22} stroke={2.2} />
         </button>
       )}
       {next && (
         <button className="rf-v-nav next rf-v-fade" onClick={() => onGo(next)} aria-label="Next">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M9 5l7 7-7 7" /></svg>
+          <Icon icon={ArrowRight01Icon} size={22} stroke={2.2} />
         </button>
       )}
     </div>
@@ -204,7 +206,9 @@ function Player({ cat, it, frameRef }: { cat: Catalog; it: Item; frameRef: React
     const v = video.current
     if (!v || !v.duration) return
     const r = e.currentTarget.getBoundingClientRect()
-    v.currentTime = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)) * v.duration
+    // the bar runs down beside the phone on a wide screen, across under it on a narrow one
+    const p = r.height > r.width ? (e.clientY - r.top) / r.height : (e.clientX - r.left) / r.width
+    v.currentTime = Math.min(1, Math.max(0, p)) * v.duration
   }
 
   return (
@@ -245,11 +249,7 @@ function Player({ cat, it, frameRef }: { cat: Catalog; it: Item; frameRef: React
             if (v) void (v.paused ? v.play() : v.pause())
           }}
         >
-          {playing ? (
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><rect x="5" y="4" width="5" height="16" rx="1.5" /><rect x="14" y="4" width="5" height="16" rx="1.5" /></svg>
-          ) : (
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15a1 1 0 0 0 1.5.86l12-7.5a1 1 0 0 0 0-1.72l-12-7.5A1 1 0 0 0 7 4.5z" /></svg>
-          )}
+          <Icon icon={playing ? PauseIcon : PlayIcon} size={16} stroke={1.6} fill />
         </button>
         <div
           ref={bar}
@@ -300,13 +300,13 @@ function Info({
 
   const icon = iconUrl(cat, it.n)
   const app = cat.apps[it.n]
-  const fromApp = useMemo(() => cat.items.filter((x) => x.n === it.n && x.key !== it.key).slice(0, 9), [cat, it])
+  const fromApp = useMemo(() => cat.items.filter((x) => x.n === it.n && x.w === it.w && x.key !== it.key).slice(0, 9), [cat, it])
   const similar = useMemo(() => {
     const mine = new Set(it.tags)
     if (!mine.size) return []
     const seen = new Set(fromApp.map((x) => x.key))
     return cat.items
-      .filter((x) => x.key !== it.key && x.n !== it.n && !seen.has(x.key) && x.k === it.k)
+      .filter((x) => x.key !== it.key && x.n !== it.n && !seen.has(x.key) && x.k === it.k && x.w === it.w)
       .map((x) => [x, x.tags.reduce((s, t) => s + (mine.has(t) ? 1 : 0), 0)] as const)
       .filter(([, s]) => s >= 2)
       .sort((p, q) => q[1] - p[1] || p[0].i - q[0].i)
@@ -322,7 +322,7 @@ function Info({
         {icon ? <img src={icon} alt="" /> : <span className="rf-app-initial">{it.n.charAt(0)}</span>}
         <span>
           <b>{it.n}</b>
-          <small>{[app?.c || it.c, app?.n ? `${app.n} in Open UI` : ''].filter(Boolean).join(' · ')}</small>
+          <small>{[app?.c || it.c, app?.n ? `${app.n} recording${app.n === 1 ? '' : 's'}` : ''].filter(Boolean).join(' · ')}</small>
         </span>
       </button>
 
@@ -343,10 +343,6 @@ function Info({
       </div>
 
       <div className="rf-info-actions">
-        <a className="rf-btn" href={guideUrl(it)} target="_blank" rel="noopener noreferrer">
-          Design guide
-          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M7 17L17 7M9 7h8v8" /></svg>
-        </a>
         <button
           className="rf-btn"
           onClick={() => {
@@ -362,10 +358,6 @@ function Info({
 
       {fromApp.length > 0 && <Strip title={`More from ${it.n}`} items={fromApp} onGo={onGo} more={app && app.n > 10 ? () => onApp(it.n) : null} />}
       {similar.length > 0 && <Strip title="Similar" items={similar} onGo={onGo} />}
-
-      <p className="rf-info-credit">
-        Recording from <a href="https://github.com/21ar/open-ui" target="_blank" rel="noopener noreferrer">Open UI</a>
-      </p>
     </aside>
   )
 }
@@ -387,7 +379,9 @@ function Strip({ title, items, onGo, more }: { title: string; items: Item[]; onG
             key={x.key}
             href={itemPath(x)}
             className="rf-strip-item"
-            style={{ background: x.bg }}
+            data-framed={x.f ? '' : undefined}
+            data-cut={cutSide(x)}
+            style={{ aspectRatio: `1000 / ${x.a}`, background: x.bg || undefined }}
             title={x.t}
             onClick={(e) => {
               if (e.metaKey || e.ctrlKey || e.shiftKey) return

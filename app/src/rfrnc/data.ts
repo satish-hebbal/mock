@@ -27,16 +27,16 @@ export interface RawItem {
   x: [number, number, number, number] | 0
   /** duration, seconds */
   s: number
-  /** video path inside Open UI's library/ */
-  v: string
-  /** over jsDelivr's 20 MB limit */
-  big: 0 | 1
   /** dominant colour of the thumbnail, painted while it loads; empty for framed ones */
   bg: string
   /** a standard phone, re-framed in Ribbit's iPhone 17 Pro Max: `x` is then its screen */
   f?: 1
   /** a close-up: the rows [from, count] of the full framed canvas the thumbnail keeps */
   fc?: [number, number]
+  /** the recording opens on a blank screen: the time, in seconds, of the frame the card shows instead */
+  pt?: number
+  /** recorded on a watch: kept out of the collection unless the Watches filter is on */
+  w?: 1
 }
 
 /** Where the phone and its screen sit in a framed thumbnail, in that thumbnail's px. */
@@ -60,14 +60,13 @@ export interface Item extends RawItem {
 export interface App {
   /** category */
   c: string
-  /** item count in Open UI */
+  /** how many recordings the app has */
   n: number
   /** icon file under /rfrnc/t/i/ */
   i?: string
 }
 
 export interface Catalog {
-  sha: string
   frame: Frame
   tags: string[]
   featured: string[]
@@ -85,6 +84,30 @@ export const SECTIONS: { id: Section | 'all'; label: string }[] = [
   { id: 'motion', label: 'Motion' },
 ]
 
+/** Each section's glass icon (cut from a generated sheet, 96px for sharp 2-4x screens). */
+export const sectionIcon = (id: Section | 'all') => `/rfrnc/icons/${id}.webp?v=1`
+
+/*
+ * Every visit deals the feed afresh: a random order for this page load (kept
+ * while filtering and stepping through, so nothing jumps), with no app twice
+ * in a row where another can go between.
+ */
+function shuffle(items: Item[]) {
+  for (let i = items.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1))
+    ;[items[i], items[j]] = [items[j], items[i]]
+  }
+  for (let i = 1; i < items.length; i++) {
+    if (items[i].n !== items[i - 1].n) continue
+    for (let j = i + 1; j < Math.min(items.length, i + 40); j++) {
+      if (items[j].n !== items[i - 1].n) {
+        ;[items[i], items[j]] = [items[j], items[i]]
+        break
+      }
+    }
+  }
+}
+
 let catalogP: Promise<Catalog> | null = null
 
 export function loadCatalog(): Promise<Catalog> {
@@ -93,8 +116,9 @@ export function loadCatalog(): Promise<Catalog> {
       if (!r.ok) throw new Error(`index.json: ${r.status}`)
       return r.json()
     })
-    .then((raw: { sha: string; tv?: number; frame: Frame; tags: string[]; featured: string[]; apps: Record<string, App>; items: RawItem[] }) => {
+    .then((raw: { tv?: number; iv?: number; frame: Frame; tags: string[]; featured: string[]; apps: Record<string, App>; items: RawItem[] }) => {
       version = raw.tv ? `?v=${raw.tv}` : ''
+      iconVersion = raw.iv ? `?i=${raw.iv}` : version
       const counts = new Map<string, number>()
       const items: Item[] = raw.items.map((it, i) => {
         const tags = it.g.map((g) => raw.tags[g])
@@ -106,8 +130,8 @@ export function loadCatalog(): Promise<Catalog> {
           hay: `${it.t} ${it.n} ${it.c} ${tags.join(' ')}`.toLowerCase(),
         }
       })
+      shuffle(items)
       return {
-        sha: raw.sha,
         frame: raw.frame,
         tags: raw.tags,
         featured: raw.featured,
@@ -132,24 +156,47 @@ export function loadDetails(): Promise<Record<string, string>> {
 export interface Filter {
   section: Section | 'all'
   q: string
-  tag: string
+  /** picked tags, from any of the filter tabs */
+  tags: string[]
   app: string
+  /** picked app categories (Finance, Health & Fitness...) */
+  cats: string[]
+  /** watch recordings only; off, there are none */
+  watch: boolean
 }
 
 /**
  * Every word must appear somewhere in the item: "spotify carousel" narrows,
  * it does not widen. Cheap enough to run on every keystroke over the whole
  * catalog, since `hay` is built once.
+ *
+ * Picks combine the way filters usually do: within one kind they widen
+ * (Finance or Health), across kinds they narrow (Finance and Onboarding).
+ * `kindOf` says which kind a tag belongs to.
  */
-export function applyFilter(items: Item[], f: Filter): Item[] {
+export function applyFilter(items: Item[], f: Filter, kindOf: (tag: string) => string = (t) => t): Item[] {
   const words = f.q.toLowerCase().split(/\s+/).filter(Boolean)
+  const kinds = new Map<string, string[]>()
+  for (const t of f.tags) {
+    const k = kindOf(t)
+    kinds.set(k, [...(kinds.get(k) ?? []), t])
+  }
+  const anyOf = [...kinds.values()]
   return items.filter(
     (it) =>
+      !!it.w === f.watch &&
       (f.section === 'all' || it.k === f.section) &&
       (!f.app || it.n === f.app) &&
-      (!f.tag || it.tags.includes(f.tag)) &&
+      (!f.cats.length || f.cats.includes(it.c)) &&
+      anyOf.every((ts) => ts.some((t) => it.tags.includes(t))) &&
       words.every((w) => it.hay.includes(w)),
   )
+}
+
+/** a pick from outside the tabs (the search panel, the viewer): one tag or category, as a fresh filter */
+export type Pick = Partial<Filter> & { tag?: string; cat?: string }
+export function fromPick({ tag, cat, ...rest }: Pick): Partial<Filter> {
+  return { ...rest, ...(tag ? { tags: [tag] } : {}), ...(cat ? { cats: [cat] } : {}) }
 }
 
 /*
@@ -158,8 +205,9 @@ export function applyFilter(items: Item[], f: Filter): Item[] {
  * for it.
  */
 let version = ''
+let iconVersion = ''
 export const thumbUrl = (it: RawItem) => `/rfrnc/t/${it.key}.webp${version}`
-export const iconUrl = (cat: Catalog, app: string) => (cat.apps[app]?.i ? `/rfrnc/t/i/${cat.apps[app].i}${version}` : null)
+export const iconUrl = (cat: Catalog, app: string) => (cat.apps[app]?.i ? `/rfrnc/t/i/${cat.apps[app].i}${iconVersion}` : null)
 
 const pct = (v: number, of: number) => `${(v / of) * 100}%`
 
@@ -182,31 +230,64 @@ export const screenStyle = (f: Frame): React.CSSProperties => ({
   borderRadius: `${pct(f.r, f.screen[2])} / ${pct(f.r, f.screen[3])}`,
 })
 
+/*
+ * The feed shows a framed phone without its bezel: just the screen, cut from
+ * the same thumbnail, with the screen's own rounded corners. The bezel is kept
+ * for the viewer.
+ */
+function bare(f: Frame) {
+  // a few pixels inside the cutout: its edge carries the bezel's dark rim, which would show as an outline
+  const IN = 5
+  const [x0, sy, w0, sh] = f.screen
+  const x = x0 + IN
+  const w = w0 - IN * 2
+  const top = Math.max(0, sy + IN)
+  const bottom = Math.min(f.H, sy + sh - IN)
+  return { x, top, w, h: bottom - top, sy, sh, x0, w0 }
+}
+/** height per 1000 of width, as `a` is, for the screen alone */
+export const bareAspect = (frame: Frame, it: Item) => {
+  const v = bare(frameOf(frame, it))
+  return Math.round((v.h / v.w) * 1000)
+}
+/** the screen's corner at a card width, measured where the crop sits inside the cutout */
+export const bareRadiusPx = (frame: Frame, width: number) => {
+  const v = bare(frame)
+  return Math.round(((frame.r - (v.x - v.x0)) / v.w) * width)
+}
+/** the thumbnail, sized and shifted so only its screen shows in the box */
+export const bareImgStyle = (f: Frame): React.CSSProperties => {
+  const v = bare(f)
+  return { width: pct(f.W, v.w), height: pct(f.H, v.h), left: pct(-v.x, v.w), top: pct(-v.top, v.h), maxWidth: 'none' }
+}
+/** a playing video's screen inside that box (taller than it when the still was cut short) */
+export const bareScreenStyle = (f: Frame): React.CSSProperties => {
+  const v = bare(f)
+  return { left: pct(v.x0 - v.x, v.w), width: pct(v.w0, v.w), top: pct(v.sy - v.top, v.h), height: pct(v.sh, v.h) }
+}
+
 /** The bezel, laid over a playing screen so the island and frame sit on top of it. */
 export const phoneStyle = (f: Frame): React.CSSProperties => rectStyle(f, f.phone)
 
-const encPath = (p: string) => p.split('/').map(encodeURIComponent).join('/')
-const MEDIA_OVERRIDE = import.meta.env.VITE_RFRNC_MEDIA as string | undefined
+/** rfrnc's own media repo, served by jsDelivr and pinned to a tag so every file caches for good */
+const MEDIA_CDN = 'https://cdn.jsdelivr.net/gh/satish-hebbal/rfrnc-media@v1'
+const MEDIA_BASE = (import.meta.env.VITE_RFRNC_MEDIA as string | undefined)?.replace(/\/+$/, '')
 
 /**
  * Where a recording plays from.
  *
- * Dev streams the local checkout through the dev server (see vite.config.ts).
- * Production pins jsDelivr to the exact Open UI commit the catalog was built
- * from, so URLs are immutable and cache forever; the handful of files jsDelivr
- * will not serve (over 20 MB) go to raw GitHub at the same commit.
+ * Dev streams the local copies through the dev server (see vite.config.ts).
+ * Production plays from rfrnc's own media repo through jsDelivr (or
+ * VITE_RFRNC_MEDIA, if set), where each recording is kept under its catalog
+ * key, e.g. <base>/shots-0654.mp4.
  */
-export function videoUrl(cat: Catalog, it: RawItem): string {
-  const p = encPath(it.v)
-  if (MEDIA_OVERRIDE) return MEDIA_OVERRIDE + p
-  if (import.meta.env.DEV) return `/rfrnc-media/${p}`
-  return it.big
-    ? `https://raw.githubusercontent.com/21ar/open-ui/${cat.sha}/library/${p}`
-    : `https://cdn.jsdelivr.net/gh/21ar/open-ui@${cat.sha}/library/${p}`
+export function videoUrl(_cat: Catalog, it: RawItem): string {
+  if (import.meta.env.DEV && !MEDIA_BASE) return `/rfrnc-media/${it.key}.mp4`
+  return `${MEDIA_BASE ?? MEDIA_CDN}/${it.key}.mp4`
 }
 
-/** Open UI's own write-up for an item, on GitHub. */
-export const guideUrl = (it: RawItem) => `https://github.com/21ar/open-ui/blob/main/guides/${it.k}/${it.id}/DESIGN.md`
+/** For a close-up phone, the side its picture is cut on. */
+export const cutSide = (it: RawItem) => (it.fc ? (it.fc[0] === 0 ? 'bottom' : 'top') : undefined)
 
 export const itemPath = (it: RawItem) => `/rfrnc/${it.k}/${it.id}`
 

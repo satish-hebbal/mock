@@ -10,7 +10,7 @@
  *
  * So this writes three things to public/rfrnc/:
  *
- *   index.json    everything the grid needs, and nothing it doesn't. The long
+ *   catalog.json  everything the grid needs, and nothing it doesn't. The long
  *                 descriptions are most of the source catalog's weight and only
  *                 the detail view reads them, so they are split out.
  *   details.json  descriptions, keyed like the items. Fetched on first open.
@@ -825,7 +825,7 @@ const index = {
   apps,
   items: items.map(({ d8: _d8, ...it }) => it),
 }
-fs.writeFileSync(path.join(OUT, 'index.json'), JSON.stringify(index))
+fs.writeFileSync(path.join(OUT, 'catalog.json'), JSON.stringify(index))
 fs.writeFileSync(path.join(OUT, 'details.json'), JSON.stringify(details))
 fs.writeFileSync(cropCachePath, JSON.stringify(cropCache))
 
@@ -836,4 +836,4 @@ console.log(`${items.length} items, ${Object.keys(apps).length} apps, ${tagIndex
 console.log(`icons: ${names.length - noIcon.length}/${names.length} names (${fetched} downloaded this run)`)
 if (upgraded.length) console.log(`sharper logos: ${upgraded.join(', ')}`)
 if (noIcon.length) console.log(`no icon anywhere: ${noIcon.join(', ')}`)
-console.log(`index.json ${kb('index.json')} KB, details.json ${kb('details.json')} KB`)
+console.log(`catalog.json ${kb('catalog.json')} KB, details.json ${kb('details.json')} KB`)

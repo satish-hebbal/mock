@@ -2,6 +2,7 @@ import { useRef, useState } from 'react'
 import { useStudio } from '../store'
 import { TOOLS, toolGlow, toolTint } from '../lib/tools'
 import { ToolAurora } from './ToolAurora'
+import { RfrncLink } from './RfrncLink'
 import { HOME_SEAM } from '../lib/interlock'
 import { PondBackground, PondWeather } from './PondBackground'
 import type { EnvName } from '../pond/environments'
@@ -54,48 +55,54 @@ export function Home() {
             would not: the interlocked cards are the first two, and they have to
             stay neighbours at every size.
           */}
-          <div
-            className="tool-row my-auto grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6"
-            style={HOME_SEAM.row}
-          >
-            {TOOLS.map((t, i) => {
-              const seam = HOME_SEAM.parts[i]
-              return (
-                <button
-                  key={t.name}
-                  disabled={t.soon}
-                  onClick={() => !t.soon && setMode(t.id)}
-                  style={{ ...seam?.style, ...toolTint(t), ...toolGlow(t.soon ? 0.25 : 0.62) }}
-                  className={`tool-card group flex flex-col items-start gap-2.5 p-4 text-left ${
-                    seam?.className ?? ''
-                  } ${t.soon ? 'cursor-default opacity-60' : ''}`}
-                >
-                  {/* the card's surface: the ground, the tool's four curtains of
-                      light, and a scrim over the top of them. The 1px of card
-                      background it leaves uncovered reads as a hairline */}
-                  <span className="tool-card-fill">
-                    <ToolAurora tool={t} />
-                  </span>
-                  <t.icon className="tool-card-icon" size={22} strokeWidth={1.75} />
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <span className="t-body font-semibold text-(--tx)">{t.name}</span>
-                      {t.soon && (
-                        <span className="rounded-xs bg-(--panel3) px-1.5 py-0.5 t-caption text-(--tx3) uppercase">
-                          Soon
-                        </span>
-                      )}
-                      {t.beta && <span className="tool-card-chip">Beta</span>}
+          <div className="my-auto">
+            <div
+              className="tool-row grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6"
+              style={HOME_SEAM.row}
+            >
+              {TOOLS.map((t, i) => {
+                const seam = HOME_SEAM.parts[i]
+                return (
+                  <button
+                    key={t.name}
+                    disabled={t.soon}
+                    onClick={() => !t.soon && setMode(t.id)}
+                    style={{ ...seam?.style, ...toolTint(t), ...toolGlow(t.soon ? 0.25 : 0.62) }}
+                    className={`tool-card group flex flex-col items-start gap-2.5 p-4 text-left ${
+                      seam?.className ?? ''
+                    } ${t.soon ? 'cursor-default opacity-60' : ''}`}
+                  >
+                    {/* the card's surface: the ground, the tool's four curtains of
+                        light, and a scrim over the top of them. The 1px of card
+                        background it leaves uncovered reads as a hairline */}
+                    <span className="tool-card-fill">
+                      <ToolAurora tool={t} />
+                    </span>
+                    <t.icon className="tool-card-icon" size={22} strokeWidth={1.75} />
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <span className="t-body font-semibold text-(--tx)">{t.name}</span>
+                        {t.soon && (
+                          <span className="rounded-xs bg-(--panel3) px-1.5 py-0.5 t-caption text-(--tx3) uppercase">
+                            Soon
+                          </span>
+                        )}
+                        {t.beta && <span className="tool-card-chip">Beta</span>}
+                      </div>
+                      {/* snug rather than relaxed: at three lines the extra leading
+                          was most of what made the card tall. The ink is the card's
+                          own rather than secondary ink, because the last line of it
+                          sits over the glow */}
+                      <p className="mt-1 truncate t-body-sm leading-snug text-(--tool-copy)">{t.tagline}</p>
                     </div>
-                    {/* snug rather than relaxed: at three lines the extra leading
-                        was most of what made the card tall. The ink is the card's
-                        own rather than secondary ink, because the last line of it
-                        sits over the glow */}
-                    <p className="mt-1 truncate t-body-sm leading-snug text-(--tool-copy)">{t.tagline}</p>
-                  </div>
-                </button>
-              )
-            })}
+                  </button>
+                )
+              })}
+            </div>
+            {/* the reference library, under the tools rather than among them */}
+            <div className="mt-3">
+              <RfrncLink />
+          </div>
           </div>
 
           {/* The brand sits on the page at the foot, where the shortcuts hint used

@@ -4315,3 +4315,151 @@ html:has(.m-app) body {
 .m-app .dw-bar[data-lifted] {
   filter: brightness(1.08) drop-shadow(0 14px 22px rgb(0 0 0 / 0.38));
 }
+
+/*
+ * ----- The rfrnc banner (components/RfrncLink) -----
+ * The library's way in from Ribbit: set apart under the tool cards rather than
+ * dressed as one, a plain surface with a fan of real recordings rising out of
+ * the bottom edge. The phones lift and spread on hover, transform only.
+ */
+.rfrnc-link {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  height: 112px;
+  padding-left: 22px;
+  overflow: hidden;
+  border-radius: var(--tool-radius, 16px);
+  border: 1px solid var(--line);
+  background: var(--raised);
+  color: var(--tx);
+  text-decoration: none;
+  transition: border-color var(--dur-out) var(--ease-smooth);
+}
+.rfrnc-link:hover {
+  border-color: var(--line2);
+  transition-duration: var(--dur-in);
+}
+.rfrnc-link:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.rfrnc-link-copy {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  min-width: 0;
+}
+.rfrnc-link-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.rfrnc-link-title {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 15px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.rfrnc-link-sub {
+  font-size: 13px;
+  color: var(--tx2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.rfrnc-link-arrow {
+  flex: none;
+  color: var(--tx3);
+  transition: transform 320ms var(--ease-smooth), color var(--dur-out);
+}
+.rfrnc-link:hover .rfrnc-link-arrow {
+  color: var(--tx);
+  transform: translate(2px, -2px);
+}
+.rfrnc-link-fan {
+  position: relative;
+  flex: none;
+  align-self: stretch;
+  width: 320px;
+  margin-right: 14px;
+}
+.rfrnc-link-fan img {
+  position: absolute;
+  bottom: -52px;
+  left: 50%;
+  width: 66px;
+  aspect-ratio: 1000 / 1869;
+  border-radius: 10px;
+  object-fit: cover;
+  box-shadow: 0 10px 30px rgb(0 0 0 / 0.35);
+  transform-origin: 50% 140%;
+  transform: translateX(calc(-50% + var(--i) * 56px)) rotate(calc(var(--i) * 6deg));
+  transition: transform 520ms var(--ease-smooth);
+}
+.rfrnc-link:hover .rfrnc-link-fan img {
+  transform: translateX(calc(-50% + var(--i) * 62px)) translateY(-18px) rotate(calc(var(--i) * 8deg));
+}
+.rfrnc-link[data-size="sheet"] {
+  height: 60px;
+  border-radius: 12px;
+  padding-left: 14px;
+}
+.rfrnc-link[data-size="sheet"] .rfrnc-link-title {
+  font-size: 13px;
+}
+.rfrnc-link[data-size="sheet"] .rfrnc-link-fan {
+  width: 240px;
+}
+.rfrnc-link[data-size="sheet"] .rfrnc-link-fan img {
+  width: 46px;
+  bottom: -46px;
+  border-radius: 7px;
+  transform: translateX(calc(-50% + var(--i) * 40px)) rotate(calc(var(--i) * 6deg));
+}
+.rfrnc-link[data-size="sheet"]:hover .rfrnc-link-fan img {
+  transform: translateX(calc(-50% + var(--i) * 44px)) translateY(-10px) rotate(calc(var(--i) * 8deg));
+}
+.rfrnc-link[data-size="phone"] {
+  height: 84px;
+  gap: 8px;
+  padding-left: 14px;
+}
+.rfrnc-link[data-size="phone"] .rfrnc-link-copy {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+.rfrnc-link[data-size="phone"] .rfrnc-link-copy,
+.rfrnc-link[data-size="phone"] .rfrnc-link-text {
+  flex: 1;
+}
+.rfrnc-link[data-size="phone"] .rfrnc-link-title {
+  font-size: 13px;
+  line-height: 1.25;
+  white-space: normal;
+}
+.rfrnc-link[data-size="phone"] .rfrnc-link-sub {
+  display: none;
+}
+.rfrnc-link[data-size="phone"] .rfrnc-link-fan {
+  /* wider than the three phones: the tilt swings the outer ones past the box */
+  width: 146px;
+  margin-right: 4px;
+}
+.rfrnc-link[data-size="phone"] .rfrnc-link-fan img {
+  width: 48px;
+  bottom: -40px;
+  border-radius: 8px;
+  transform: translateX(calc(-50% + var(--i) * 34px)) rotate(calc(var(--i) * 7deg));
+}
+@media (max-width: 1279px) {
+  .rfrnc-link[data-size="home"] .rfrnc-link-sub {
+    display: none;
+  }
+}

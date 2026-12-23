@@ -1,0 +1,77 @@
+/*
+ * The rfrnc wordmark, on its own so both pages can draw it: rfrnc's header,
+ * and the banner that links to it from Ribbit's home and menu. Every token
+ * has a fallback because the editor does not define rfrnc's. The hover
+ * (vowels in, crop marks out) is driven by whatever element carries
+ * .rf-logo-host, so the whole banner can trigger it, not just the mark.
+ */
+
+.rf-logo {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  padding: 0.2em 0.34em 0.24em;
+  font-family: "Space Grotesk", system-ui, sans-serif;
+  font-weight: 700;
+  letter-spacing: -0.065em;
+  line-height: 1;
+  color: var(--rf-ink, var(--tx, currentColor));
+  user-select: none;
+}
+.rf-logo-mark {
+  display: inline-flex;
+  align-items: baseline;
+}
+.rf-logo-c {
+  display: inline-block;
+}
+.rf-logo-v {
+  display: inline-grid;
+  grid-template-columns: 0fr;
+  transition: grid-template-columns 420ms var(--rf-ease, cubic-bezier(0.19, 1, 0.22, 1));
+}
+.rf-logo-v > span {
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 400;
+  color: var(--rf-accent, #f97316);
+  opacity: 0;
+  transition: opacity 300ms var(--rf-ease, cubic-bezier(0.19, 1, 0.22, 1));
+}
+.rf-logo-dot {
+  width: 0.2em;
+  height: 0.2em;
+  margin-left: 0.09em;
+  border-radius: 50%;
+  background: var(--rf-accent, #f97316);
+  align-self: flex-end;
+  margin-bottom: 0.05em;
+  transition: transform 420ms var(--rf-ease, cubic-bezier(0.19, 1, 0.22, 1));
+}
+.rf-crop {
+  position: absolute;
+  width: 0.28em;
+  height: 0.28em;
+  border: 0 solid var(--rf-accent, #f97316);
+  transition: transform 420ms var(--rf-ease, cubic-bezier(0.19, 1, 0.22, 1));
+}
+.rf-crop.tl { top: 0; left: 0; border-top-width: 2px; border-left-width: 2px; }
+.rf-crop.tr { top: 0; right: 0; border-top-width: 2px; border-right-width: 2px; }
+.rf-crop.bl { bottom: 0; left: 0; border-bottom-width: 2px; border-left-width: 2px; }
+.rf-crop.br { bottom: 0; right: 0; border-bottom-width: 2px; border-right-width: 2px; }
+
+@media (hover: hover) {
+  .rf-logo-host:hover .rf-logo-v {
+    grid-template-columns: 1fr;
+  }
+  .rf-logo-host:hover .rf-logo-v > span {
+    opacity: 1;
+  }
+  .rf-logo-host:hover .rf-logo-dot {
+    transform: scale(0);
+  }
+  .rf-logo-host:hover .rf-crop.tl { transform: translate(-3px, -3px); }
+  .rf-logo-host:hover .rf-crop.tr { transform: translate(3px, -3px); }
+  .rf-logo-host:hover .rf-crop.bl { transform: translate(-3px, 3px); }
+  .rf-logo-host:hover .rf-crop.br { transform: translate(3px, 3px); }
+}

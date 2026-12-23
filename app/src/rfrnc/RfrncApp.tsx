@@ -21,7 +21,7 @@ import { Viewer } from './Viewer'
  * "close" no matter how far you have stepped.
  */
 
-const EMPTY: Filter = { section: 'all', q: '', tags: [], app: '', cats: [], watch: false }
+const EMPTY: Filter = { section: 'all', q: '', tags: [], app: '', cats: [] }
 
 function filterFromUrl(): Filter {
   const p = new URLSearchParams(location.search)
@@ -32,7 +32,6 @@ function filterFromUrl(): Filter {
     tags: p.getAll('tag'),
     app: p.get('app') ?? '',
     cats: p.getAll('cat'),
-    watch: p.has('watch'),
   }
 }
 
@@ -43,7 +42,6 @@ function searchFor(f: Filter) {
   for (const t of f.tags) p.append('tag', t)
   if (f.app) p.set('app', f.app)
   for (const c of f.cats) p.append('cat', c)
-  if (f.watch) p.set('watch', '1')
   const s = p.toString()
   return s ? `?${s}` : ''
 }
@@ -188,7 +186,7 @@ export function RfrncApp() {
   }
 
   // every count the menus and the browse band show, for the open section
-  const scope = useMemo(() => (cat ? scopeOf(cat, filter.section, filter.watch) : null), [cat, filter.section, filter.watch])
+  const scope = useMemo(() => (cat ? scopeOf(cat, filter.section) : null), [cat, filter.section])
 
   // a pick in the search panel is a new search: it replaces what was there
   const pick = (patch: PickPatch) => update({ ...EMPTY, ...fromPick(patch) })
@@ -227,7 +225,7 @@ export function RfrncApp() {
             >
               <Logo />
             </a>
-            <Sections value={filter.section} onChange={(section) => update({ section, tags: [], cats: [], watch: false })} />
+            <Sections value={filter.section} onChange={(section) => update({ section, tags: [], cats: [] })} />
           </div>
 
           {/* a field to look at, a panel to search in (SearchPanel) */}
@@ -302,8 +300,8 @@ export function RfrncApp() {
           from={open!.from}
           onClose={closed}
           onGo={go}
-          onApp={(app) => fromViewer({ app, watch: !!it.w })}
-          onTag={(tag) => fromViewer({ tag, section: it.k, watch: !!it.w })}
+          onApp={(app) => fromViewer({ app })}
+          onTag={(tag) => fromViewer({ tag, section: it.k })}
           closeSignal={closeSignal}
         />
       )}

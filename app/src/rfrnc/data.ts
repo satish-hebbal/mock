@@ -35,8 +35,6 @@ export interface RawItem {
   fc?: [number, number]
   /** the recording opens on a blank screen: the time, in seconds, of the frame the card shows instead */
   pt?: number
-  /** recorded on a watch: kept out of the collection unless the Watches filter is on */
-  w?: 1
 }
 
 /** Where the phone and its screen sit in a framed thumbnail, in that thumbnail's px. */
@@ -161,8 +159,6 @@ export interface Filter {
   app: string
   /** picked app categories (Finance, Health & Fitness...) */
   cats: string[]
-  /** watch recordings only; off, there are none */
-  watch: boolean
 }
 
 /**
@@ -184,7 +180,6 @@ export function applyFilter(items: Item[], f: Filter, kindOf: (tag: string) => s
   const anyOf = [...kinds.values()]
   return items.filter(
     (it) =>
-      !!it.w === f.watch &&
       (f.section === 'all' || it.k === f.section) &&
       (!f.app || it.n === f.app) &&
       (!f.cats.length || f.cats.includes(it.c)) &&

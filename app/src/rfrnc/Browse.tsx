@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { Cancel01Icon, SmartWatch01Icon } from '@hugeicons/core-free-icons'
+import { Cancel01Icon } from '@hugeicons/core-free-icons'
 import { iconUrl, type Catalog, type Filter } from './data'
 import { Icon } from './Icon'
 import { groupsFor, optionsOf, type Group, type GroupId, type Scope } from './taxonomy'
@@ -172,7 +172,6 @@ export function FilterBar({ cat, s, filter, count, onChange }: { cat: Catalog | 
     tabs[(i + (e.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length].focus()
   }
 
-  const showWatch = filter.section === 'all' || filter.section === 'shots'
   return (
     <div className="rf-fbar" data-open={open ? '' : undefined}>
       <div className="rf-ftabs-row">
@@ -220,12 +219,6 @@ export function FilterBar({ cat, s, filter, count, onChange }: { cat: Catalog | 
             >
               <span className="rf-ftab-label">{BRANDS.label}</span>
               {filter.app && <i className="rf-ftab-dot" aria-label={`, ${filter.app} picked`} />}
-            </button>
-          )}
-          {showWatch && (
-            <button className="rf-ftab rf-ftab-watch" aria-pressed={filter.watch} data-on={filter.watch ? '' : undefined} onClick={() => onChange({ watch: !filter.watch, tags: [], app: '', cats: [] })}>
-              <Icon icon={SmartWatch01Icon} size={15} />
-              <span className="rf-ftab-label">Watches</span>
             </button>
           )}
         </div>

@@ -155,7 +155,8 @@ function mockupOf(c) {
 
 /*
  * Every Apple Watch recording is shot in one mockup too, and nothing else has
- * its box. The feed leaves them out unless asked, so they are marked.
+ * its box. rfrnc carries no watch recordings at all, so these are dropped
+ * before the catalog is written.
  */
 const isWatch = (c) => !!c && c[0] === 155 && c[2] === 690
 
@@ -813,6 +814,13 @@ await Promise.all(Array.from({ length: 6 }, iconWorker))
 fs.writeFileSync(missPath, JSON.stringify(misses, null, 1))
 const noIcon = names.filter((n) => !apps[n]?.i)
 
+// no watch recordings: out of the catalog, the descriptions and the path map
+for (let i = items.length - 1; i >= 0; i--) {
+  if (!items[i].w) continue
+  delete details[items[i].key]
+  delete paths[items[i].key]
+  items.splice(i, 1)
+}
 items.sort((a, b) => b.d8 - a.d8)
 const index = {
   tv: THUMB_V,

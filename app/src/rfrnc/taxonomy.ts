@@ -80,8 +80,8 @@ export interface Scope {
   apps: Map<string, number>
 }
 
-export function scopeOf(cat: Catalog, section: Section | 'all', watch = false): Scope {
-  const items = cat.items.filter((x) => !!x.w === watch && (section === 'all' || x.k === section))
+export function scopeOf(cat: Catalog, section: Section | 'all'): Scope {
+  const items = section === 'all' ? cat.items : cat.items.filter((x) => x.k === section)
   const tags = new Map<string, number>()
   const cats = new Map<string, number>()
   const apps = new Map<string, number>()

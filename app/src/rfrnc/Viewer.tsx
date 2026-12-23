@@ -301,13 +301,13 @@ function Info({
 
   const icon = iconUrl(cat, it.n)
   const app = cat.apps[it.n]
-  const fromApp = useMemo(() => cat.items.filter((x) => x.n === it.n && x.w === it.w && x.key !== it.key).slice(0, 9), [cat, it])
+  const fromApp = useMemo(() => cat.items.filter((x) => x.n === it.n && x.key !== it.key).slice(0, 9), [cat, it])
   const similar = useMemo(() => {
     const mine = new Set(it.tags)
     if (!mine.size) return []
     const seen = new Set(fromApp.map((x) => x.key))
     return cat.items
-      .filter((x) => x.key !== it.key && x.n !== it.n && !seen.has(x.key) && x.k === it.k && x.w === it.w)
+      .filter((x) => x.key !== it.key && x.n !== it.n && !seen.has(x.key) && x.k === it.k)
       .map((x) => [x, x.tags.reduce((s, t) => s + (mine.has(t) ? 1 : 0), 0)] as const)
       .filter(([, s]) => s >= 2)
       .sort((p, q) => q[1] - p[1] || p[0].i - q[0].i)

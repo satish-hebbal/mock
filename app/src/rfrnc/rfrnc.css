@@ -764,28 +764,6 @@ a {
   color: var(--rf-ink);
   background: color-mix(in srgb, var(--rf-ink) 7%, transparent);
 }
-.rf-ftab-watch {
-  gap: 6px;
-}
-.rf-ftab-watch[aria-pressed="true"] {
-  color: var(--rf-ink);
-  /* no dot against a lit tab */
-  background-image: none;
-}
-/* on: the label and icon take the section's colour, with the same dot a picked tab gets */
-.rf-ftab-watch[aria-pressed="true"] {
-  color: color-mix(in srgb, var(--rf-hue) 55%, var(--rf-ink));
-  font-weight: 600;
-}
-.rf-ftab-watch[aria-pressed="true"]::before {
-  content: "";
-  order: 3;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--rf-hue);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--rf-hue) 22%, transparent);
-}
 .rf-fbar-end {
   flex: none;
   display: flex;

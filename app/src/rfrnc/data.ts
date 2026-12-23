@@ -77,7 +77,7 @@ export interface Catalog {
 
 export const SECTIONS: { id: Section | 'all'; label: string }[] = [
   { id: 'all', label: 'All' },
-  { id: 'shots', label: 'Screens' },
+  { id: 'shots', label: 'Apps' },
   { id: 'appsites', label: 'Sites' },
   { id: 'motion', label: 'Motion' },
 ]

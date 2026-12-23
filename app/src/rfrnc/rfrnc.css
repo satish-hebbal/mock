@@ -2246,6 +2246,11 @@ a {
   color: var(--rf-ink-2);
   overflow: hidden;
 }
+/* on a phone card the hover block's corner is wide: keep the logo and name
+   clear of its curve rather than riding it */
+.rf-card[data-framed] .rf-card-cap {
+  padding: 0 14px;
+}
 .rf-card-app {
   white-space: nowrap;
   overflow: hidden;

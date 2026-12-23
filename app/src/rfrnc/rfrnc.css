@@ -1,0 +1,2701 @@
+/*
+ * rfrnc. Its own sheet, because it is its own page: none of the editor's 4,000
+ * lines load here. The tokens are Ribbit's (Linear's canvas, hairlines and
+ * translucent inks) so the two read as one product, with wine red as the
+ * only colour the chrome gets. Everything else on screen is the content.
+ */
+
+:root {
+  --rf-bg: #08090a;
+  --rf-surface: #0f1011;
+  --rf-surface-2: #141516;
+  --rf-surface-3: #1c1d20;
+  --rf-line: #23252a;
+  --rf-line-2: #34343a;
+  --rf-ink: #f7f8f8;
+  --rf-ink-2: rgb(255 255 255 / 0.58);
+  /* 0.5, not 0.38: counts and the placeholder sit on the glow, and need 4.5:1 */
+  --rf-ink-3: rgb(255 255 255 / 0.5);
+  /* wine red: deep enough to be a colour, light enough to read on near-black */
+  --rf-accent: #a8324c;
+  /* a lighter wine for the focus ring: the accent itself is too dark on near-black */
+  --rf-focus: #e0708a;
+  --rf-scrim: rgb(4 5 6 / 0.94);
+  --rf-head: rgb(8 9 10 / 0.82);
+  --rf-shade: rgb(0 0 0 / 0.45);
+  /* the ground a framed phone stands on */
+  --rf-tile: #0c0d0f;
+  /* glass: a fill you can see through, and a thin edge lit from above */
+  --rf-glass: rgb(255 255 255 / 0.035);
+  --rf-glass-hover: rgb(255 255 255 / 0.08);
+  --rf-chip: rgb(255 255 255 / 0.04);
+  --rf-chip-line: rgb(255 255 255 / 0.13);
+  --rf-line-hover: rgb(255 255 255 / 0.24);
+  --rf-card-glass: rgb(255 255 255 / 0.03);
+  --rf-ease: cubic-bezier(0.19, 1, 0.22, 1);
+  /* every control in the header's top row is this tall */
+  --rf-ctl-h: 40px;
+  --rf-row-pad: 12px;
+  /* things that travel: quick off the mark, long soft landing, no bounce */
+  --rf-glide: cubic-bezier(0.32, 0.72, 0, 1);
+  /* Geist: the free cousin of Mobbin's Saans, with every weight from 100 to 900 */
+  --rf-font: "Geist", -apple-system, "SF Pro Text", system-ui, "Segoe UI", Roboto, sans-serif;
+  /* menus and the search panel: a surface that sits above the page */
+  --rf-pop: #141518;
+  color-scheme: dark;
+}
+
+:root[data-rf-theme="light"] {
+  --rf-bg: #fdfdfc;
+  --rf-surface: #f7f7f8;
+  --rf-surface-2: #f1f1f3;
+  --rf-surface-3: #e8e8eb;
+  --rf-line: #e6e6ea;
+  --rf-line-2: #d4d4da;
+  --rf-ink: #0f1011;
+  --rf-ink-2: rgb(0 0 0 / 0.68);
+  /* 0.56 on white is 4.9:1 */
+  --rf-ink-3: rgb(0 0 0 / 0.56);
+  --rf-accent: #7b1e34;
+  --rf-focus: #7b1e34;
+  --rf-scrim: rgb(250 250 251 / 0.97);
+  --rf-head: rgb(253 253 252 / 0.86);
+  --rf-shade: rgb(15 16 17 / 0.12);
+  --rf-tile: #fafafb;
+  --rf-glass: rgb(255 255 255 / 0.4);
+  --rf-glass-hover: rgb(0 0 0 / 0.045);
+  --rf-chip: rgb(0 0 0 / 0.025);
+  --rf-chip-line: rgb(0 0 0 / 0.14);
+  --rf-line-hover: rgb(0 0 0 / 0.26);
+  --rf-card-glass: rgb(0 0 0 / 0.025);
+  --rf-pop: #ffffff;
+  color-scheme: light;
+}
+
+/*
+ * Each section's colour: the open tab, the glow behind the header and the picked
+ * tag. All four are deep and about equally dark, so white text reads the same
+ * on each and none of them competes with the recordings. Registered, so a
+ * switch fades from one to the next instead of cutting.
+ */
+@property --rf-hue {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #a8324c;
+}
+:root {
+  --rf-hue: #a8324c;
+  transition: --rf-hue 420ms ease-out;
+}
+:root[data-rf-section="shots"] {
+  --rf-hue: #4a50c4;
+  --rf-focus: #9aa0ff;
+}
+:root[data-rf-section="appsites"] {
+  --rf-hue: #1f7550;
+  --rf-focus: #62cf9f;
+}
+:root[data-rf-section="motion"] {
+  --rf-hue: #95560f;
+  --rf-focus: #f0ab5a;
+}
+:root[data-rf-theme="light"] {
+  --rf-hue: #7b1e34;
+}
+:root[data-rf-theme="light"][data-rf-section="shots"] {
+  --rf-hue: #373da6;
+  --rf-focus: #373da6;
+}
+:root[data-rf-theme="light"][data-rf-section="appsites"] {
+  --rf-hue: #14593b;
+  --rf-focus: #14593b;
+}
+:root[data-rf-theme="light"][data-rf-section="motion"] {
+  --rf-hue: #77430a;
+  --rf-focus: #77430a;
+}
+
+html {
+  background: var(--rf-bg);
+  /* the scrollbar keeps its space while a viewer locks the page, so nothing shifts */
+  scrollbar-gutter: stable;
+  -webkit-text-size-adjust: 100%;
+}
+/*
+ * One scrollbar for all of rfrnc, page and panels alike: no arrows, no track,
+ * just a slim rounded thumb in the ink colour that thickens a little and
+ * firms up under the pointer. The thumb is a background clipped inside a
+ * transparent border, so its width is the bar's width minus that border.
+ * Chrome, Edge and Safari draw it from the ::-webkit-scrollbar parts.
+ */
+:root {
+  --rf-sb: color-mix(in srgb, var(--rf-ink) 20%, transparent);
+  --rf-sb-hover: color-mix(in srgb, var(--rf-ink) 38%, transparent);
+  --rf-sb-active: color-mix(in srgb, var(--rf-ink) 52%, transparent);
+}
+::-webkit-scrollbar {
+  width: 12px;
+  height: 12px;
+  background: transparent;
+}
+::-webkit-scrollbar-track,
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  min-height: 44px;
+  border: 3.5px solid transparent;
+  border-radius: 999px;
+  background: var(--rf-sb) padding-box;
+}
+::-webkit-scrollbar-thumb:hover {
+  border-width: 2.5px;
+  background-color: var(--rf-sb-hover);
+}
+::-webkit-scrollbar-thumb:active {
+  border-width: 2.5px;
+  background-color: var(--rf-sb-active);
+}
+/* inside menus and panels: slimmer, and clear of their rounded corners */
+.rf-sp-main::-webkit-scrollbar,
+.rf-sl::-webkit-scrollbar,
+.rf-sp-nav::-webkit-scrollbar,
+.rf-info::-webkit-scrollbar,
+.rf-v-sheet::-webkit-scrollbar {
+  width: 10px;
+}
+.rf-sp-main::-webkit-scrollbar-thumb,
+.rf-sl::-webkit-scrollbar-thumb,
+.rf-sp-nav::-webkit-scrollbar-thumb,
+.rf-info::-webkit-scrollbar-thumb,
+.rf-v-sheet::-webkit-scrollbar-thumb {
+  min-height: 32px;
+  border-width: 3px;
+}
+.rf-sp-main::-webkit-scrollbar-thumb:hover,
+.rf-sl::-webkit-scrollbar-thumb:hover,
+.rf-sp-nav::-webkit-scrollbar-thumb:hover,
+.rf-info::-webkit-scrollbar-thumb:hover,
+.rf-v-sheet::-webkit-scrollbar-thumb:hover {
+  border-width: 2px;
+}
+.rf-sp-main::-webkit-scrollbar-track {
+  margin-block: 6px;
+}
+/* Firefox has no scrollbar parts to style: the nearest it can do, thin and in the same colour */
+@supports not selector(::-webkit-scrollbar) {
+  :root,
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--rf-sb) transparent;
+  }
+}
+
+html.rf-lock {
+  overflow: hidden;
+}
+body {
+  margin: 0;
+  /* no background of its own: the page colour is html's */
+  color: var(--rf-ink);
+  font: 400 14px/1.5 var(--rf-font);
+  font-optical-sizing: auto;
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+}
+button {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+}
+a {
+  color: inherit;
+}
+:focus-visible {
+  outline: 2px solid var(--rf-focus);
+  outline-offset: 2px;
+}
+
+/* ---------- header ---------- */
+.rf-head {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  /* its background is a layer of its own (.rf-head-bg), so it can fade in */
+  background: transparent;
+  transition: transform 320ms var(--rf-ease);
+}
+/*
+ * The header's background, once the page has moved: the page's own colour,
+ * solid, ending in a hairline. No blur: one here would have to be redrawn
+ * on every scrolled frame.
+ */
+.rf-head-bg {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 200ms var(--rf-ease);
+  background: var(--rf-bg);
+  box-shadow: 0 1px 0 var(--rf-chip-line);
+}
+.rf-head[data-scrolled] .rf-head-bg {
+  opacity: 1;
+}
+.rf-head[data-away] {
+  transform: translateY(-100%);
+}
+
+/*
+ * Mobbin's bar: the logo and the sections on the left, search in the middle of
+ * the page, the rest on the right. The outer columns share what's left, so the
+ * search stays centred until the left side needs more room than half.
+ */
+.rf-bar {
+  display: grid;
+  grid-template-columns: 1fr minmax(220px, 520px) 1fr;
+  align-items: center;
+  gap: 20px;
+  padding: 12px 24px 10px;
+}
+.rf-bar-start {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  /* never narrower than its links: the search gives way instead */
+  min-width: max-content;
+}
+.rf-home {
+  flex: none;
+  text-decoration: none;
+  border-radius: 6px;
+}
+.rf-head-actions {
+  justify-self: end;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* ---- sections: words beside the logo, one soft pill behind the open one ---- */
+.rf-secs {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.rf-sec-pill {
+  position: absolute;
+  left: 0;
+  top: 0;
+  height: 100%;
+  border-radius: 999px;
+  pointer-events: none;
+  /* lit from inside along its edge, like the tab it replaced */
+  background: color-mix(in srgb, var(--rf-hue) 26%, transparent);
+  box-shadow:
+    inset 0 0 10px color-mix(in srgb, color-mix(in srgb, var(--rf-hue), white 30%) 45%, transparent),
+    inset 0 0 0 1px color-mix(in srgb, color-mix(in srgb, var(--rf-hue), white 25%) 45%, transparent);
+}
+:root[data-rf-theme="light"] .rf-sec-pill {
+  background: color-mix(in srgb, var(--rf-hue) 9%, transparent);
+  box-shadow:
+    inset 0 0 10px color-mix(in srgb, var(--rf-hue) 14%, transparent),
+    inset 0 0 0 1px color-mix(in srgb, var(--rf-hue) 22%, transparent);
+}
+.rf-secs[data-ready] .rf-sec-pill {
+  /* the same spring as the filter tabs: overshoots a touch, then settles; the colour follows without bouncing */
+  transition:
+    transform 620ms var(--rf-spring),
+    width 620ms var(--rf-spring),
+    background-color 320ms var(--rf-glide),
+    box-shadow 320ms var(--rf-glide);
+}
+.rf-sec {
+  position: relative;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 36px;
+  padding: 0 14px 0 10px;
+  border-radius: 999px;
+  font-size: 15px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  color: var(--rf-ink-2);
+  transition: color 200ms;
+  -webkit-tap-highlight-color: transparent;
+}
+.rf-sec[aria-selected="true"] {
+  color: var(--rf-ink);
+}
+@media (hover: hover) {
+  .rf-sec:not([aria-selected="true"]):hover {
+    color: var(--rf-ink);
+  }
+}
+.rf-sec:active .rf-sec-label,
+.rf-sec:active .rf-sec-icon {
+  transform: scale(0.94);
+  transition-duration: 90ms;
+}
+.rf-sec:focus-visible {
+  outline: 2px solid var(--rf-focus);
+  outline-offset: 2px;
+}
+/* the label keeps room for its bolder self, so opening a section never nudges the row */
+.rf-sec-label {
+  display: inline-flex;
+  flex-direction: column;
+  transition: transform 620ms var(--rf-spring);
+}
+.rf-sec-label::after {
+  content: attr(data-text);
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+  font-weight: 600;
+  user-select: none;
+  pointer-events: none;
+}
+.rf-sec[aria-selected="true"] .rf-sec-label {
+  font-weight: 600;
+}
+
+/*
+ * Each section's glass icon. Closed sections show it a little small and muted,
+ * so the open one is the only full-colour mark in the row; opening one lifts
+ * its icon with one small bounce and lights a glow in the icon's own colour.
+ * In light mode a fine shadow holds the white glass's edge against the page.
+ */
+.rf-sec-icon {
+  --rf-sat: 0.6;
+  --rf-glow-amt: 0%;
+  --rf-edge: transparent;
+  flex: none;
+  width: 20px;
+  height: 20px;
+  user-select: none;
+  -webkit-user-drag: none;
+  opacity: 0.82;
+  transform: scale(0.92);
+  filter: saturate(var(--rf-sat)) drop-shadow(0 0.5px 0.6px var(--rf-edge))
+    drop-shadow(0 2px 5px color-mix(in srgb, var(--rf-glow) var(--rf-glow-amt), transparent));
+  transition:
+    transform 620ms var(--rf-spring),
+    opacity 280ms,
+    filter 280ms;
+}
+[data-icon="all"] {
+  --rf-glow: #d8465e;
+}
+[data-icon="shots"] {
+  --rf-glow: #4a6ff0;
+}
+[data-icon="appsites"] {
+  --rf-glow: #22b07a;
+}
+[data-icon="motion"] {
+  --rf-glow: #f0922a;
+}
+:root[data-rf-theme="light"] .rf-sec-icon {
+  --rf-edge: rgb(0 0 0 / 0.28);
+}
+@media (hover: hover) {
+  .rf-sec:not([aria-selected="true"]):hover .rf-sec-icon {
+    --rf-sat: 0.9;
+    opacity: 0.95;
+  }
+}
+.rf-sec[aria-selected="true"] .rf-sec-icon {
+  --rf-sat: 1;
+  --rf-glow-amt: 55%;
+  opacity: 1;
+  transform: none;
+}
+:root[data-rf-theme="light"] .rf-sec[aria-selected="true"] .rf-sec-icon {
+  --rf-glow-amt: 40%;
+}
+.rf-secs[data-ready] .rf-sec[aria-selected="true"] .rf-sec-icon {
+  animation: rf-icon-in 520ms var(--rf-glide);
+}
+@keyframes rf-icon-in {
+  0% {
+    transform: scale(0.72) rotate(-10deg);
+  }
+  55% {
+    transform: scale(1.12) rotate(3deg);
+  }
+}
+
+/* ---- search: a field to look at; a click opens the panel (SearchPanel.tsx) ---- */
+.rf-find {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+.rf-find-btn {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 44px;
+  padding: 0 12px 0 16px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--rf-ink) 6%, transparent);
+  color: var(--rf-ink-3);
+  font-size: 15px;
+  text-align: left;
+  transition:
+    background-color 160ms,
+    color 160ms,
+    transform 220ms var(--rf-glide);
+}
+.rf-find-btn:hover {
+  background: color-mix(in srgb, var(--rf-ink) 10%, transparent);
+  color: var(--rf-ink-2);
+}
+.rf-find-btn:active {
+  transform: scale(0.99);
+}
+.rf-find-ph,
+.rf-find-q {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rf-find-q {
+  color: var(--rf-ink);
+  padding-right: 28px;
+}
+.rf-find kbd {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  font: 500 12px/1 var(--rf-font);
+  border-radius: 50%;
+  border: 1px solid color-mix(in srgb, var(--rf-ink) 18%, transparent);
+  color: var(--rf-ink-3);
+}
+.rf-find-x {
+  position: absolute;
+  right: 8px;
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  color: var(--rf-ink-2);
+  background: color-mix(in srgb, var(--rf-ink) 8%, transparent);
+  transition: background-color 150ms;
+}
+.rf-find-x:hover {
+  background: color-mix(in srgb, var(--rf-ink) 16%, transparent);
+  color: var(--rf-ink);
+}
+
+.rf-icon-btn {
+  display: grid;
+  place-items: center;
+  width: var(--rf-ctl-h);
+  height: var(--rf-ctl-h);
+  border-radius: 50%;
+  color: var(--rf-ink-2);
+  transition:
+    background-color 160ms,
+    color 160ms,
+    transform 220ms var(--rf-glide);
+}
+.rf-icon-btn:hover {
+  background: var(--rf-glass-hover);
+  color: var(--rf-ink);
+}
+.rf-ribbit {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: var(--rf-ctl-h);
+  padding: 0 14px 0 12px;
+  border-radius: 999px;
+  text-decoration: none;
+  font-weight: 600;
+  font-size: 14px;
+  color: var(--rf-ink-2);
+  background: var(--rf-glass);
+  transition:
+    background-color 160ms,
+    color 160ms,
+    transform 220ms var(--rf-glide);
+}
+.rf-ribbit:hover {
+  background: var(--rf-glass-hover);
+  color: var(--rf-ink);
+}
+
+/* one thin, solid, quiet line round the Ribbit link */
+.rf-ribbit {
+  box-sizing: border-box;
+  border: 1px solid var(--rf-chip-line);
+}
+.rf-ribbit:hover {
+  border-color: var(--rf-line-hover);
+}
+
+/*
+ * ---- the filters: browser tabs, one per kind ----
+ * The open tab and the panel under it are one surface, joined the way a
+ * browser's tab runs into its page: the tab's bottom corners flare out into
+ * the panel's top edge (::before/::after, each a square with a quarter circle
+ * cut out). That needs a solid colour, so --rf-tabbg is the page colour with
+ * a little ink mixed in, not a see-through one.
+ */
+:root {
+  --rf-tabbg: color-mix(in srgb, var(--rf-ink) 6.5%, var(--rf-bg));
+  --rf-flare: 10px;
+  /* a spring, sampled: response 0.42s, damping 0.78, so it overshoots by 2% and settles */
+  --rf-spring: linear(0, 0.029, 0.1012, 0.1983, 0.3069, 0.4172, 0.5227, 0.6192, 0.7045, 0.7776, 0.8386, 0.8882, 0.9275, 0.9577, 0.9802, 0.9963, 1.0073, 1.0143, 1.0181, 1.0198, 1.0198, 1.0187, 1.017, 1.0149, 1.0127, 1.0105, 1.0085, 1.0067, 1.0051, 1.0038, 1.0027, 1.0018, 1.0011, 1.0006, 1.0002, 0.9999, 1);
+}
+:root[data-rf-theme="light"] {
+  --rf-tabbg: color-mix(in srgb, var(--rf-ink) 4.5%, var(--rf-bg));
+}
+.rf-fbar {
+  padding: 4px 24px 12px;
+}
+.rf-ftabs-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 16px;
+}
+.rf-ftabs {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: flex-end;
+  /* far enough in that the first tab's flare clears the panel's rounded corner */
+  padding: 0 calc(14px + var(--rf-flare));
+  overflow-x: auto;
+  scrollbar-width: none;
+  overscroll-behavior-x: contain;
+}
+.rf-ftabs::-webkit-scrollbar {
+  display: none;
+}
+.rf-ftab {
+  position: relative;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 38px;
+  padding: 0 16px;
+  border-radius: 12px 12px 0 0;
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--rf-ink-3);
+  white-space: nowrap;
+  transition:
+    color 160ms,
+    background-color 200ms;
+  animation: rf-deal 380ms var(--rf-glide) calc(var(--i, 0) * 30ms) backwards;
+  -webkit-tap-highlight-color: transparent;
+}
+/* a dot between two closed tabs, where a browser draws a hairline */
+.rf-ftab:not([aria-selected="true"]) + .rf-ftab:not([aria-selected="true"]) {
+  /* a small dot between closed tabs, where a divider line would be */
+  background-image: radial-gradient(circle, color-mix(in srgb, var(--rf-ink) 30%, transparent) 1.5px, transparent 2px);
+  background-size: 6px 6px;
+  background-position: 0 50%;
+  background-repeat: no-repeat;
+}
+.rf-ftab-label {
+  position: relative;
+  z-index: 1;
+}
+/* hover: a soft rounded shape inside the tab, like a browser's */
+.rf-ftab:not([aria-selected="true"])::after {
+  content: "";
+  position: absolute;
+  inset: 5px 4px;
+  border-radius: 9px;
+  background: var(--rf-glass-hover);
+  opacity: 0;
+  transition: opacity 160ms;
+}
+@media (hover: hover) {
+  .rf-ftab:not([aria-selected="true"]):hover {
+    color: var(--rf-ink);
+  }
+  .rf-ftab:not([aria-selected="true"]):hover::after {
+    opacity: 1;
+  }
+}
+.rf-ftab:focus-visible {
+  outline: 2px solid var(--rf-focus);
+  outline-offset: -4px;
+}
+.rf-ftab[aria-selected="true"] {
+  color: var(--rf-ink);
+  font-weight: 600;
+}
+.rf-ftab {
+  z-index: 1;
+}
+/* the open tab's surface, flares and all, moving as one piece on a spring */
+.rf-ftab-plate {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 38px;
+  width: 0;
+  border-radius: 12px 12px 0 0;
+  background: var(--rf-tabbg);
+  opacity: 0;
+  pointer-events: none;
+  transform-origin: bottom center;
+  transition: opacity 200ms;
+}
+.rf-ftab-plate[data-on] {
+  opacity: 1;
+}
+.rf-ftab-plate[data-moved] {
+  transition:
+    transform 620ms var(--rf-spring),
+    width 620ms var(--rf-spring),
+    opacity 200ms;
+}
+.rf-ftab-plate::before,
+.rf-ftab-plate::after {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  width: var(--rf-flare);
+  height: var(--rf-flare);
+}
+.rf-ftab-plate::before {
+  left: calc(-1 * var(--rf-flare));
+  background: radial-gradient(circle at 0 0, transparent calc(var(--rf-flare) - 0.5px), var(--rf-tabbg) var(--rf-flare));
+}
+.rf-ftab-plate::after {
+  right: calc(-1 * var(--rf-flare));
+  background: radial-gradient(circle at 100% 0, transparent calc(var(--rf-flare) - 0.5px), var(--rf-tabbg) var(--rf-flare));
+}
+/* the label settles with the same spring as the surface reaches it */
+.rf-ftab-label {
+  display: inline-block;
+  transition: transform 620ms var(--rf-spring);
+}
+.rf-ftab:active .rf-ftab-label {
+  transform: scale(0.94);
+  transition-duration: 100ms;
+}
+
+/* a kind with something picked in it */
+.rf-ftab-dot {
+  position: relative;
+  z-index: 1;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--rf-hue);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--rf-hue) 22%, transparent);
+  animation: rf-pop-dot 360ms var(--rf-glide);
+}
+@keyframes rf-pop-dot {
+  from {
+    transform: scale(0);
+  }
+}
+/* two or more picks in one tab: the dot grows into a small count */
+.rf-ftab-dot:not(:empty) {
+  display: grid;
+  place-items: center;
+  min-width: 16px;
+  width: auto;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 999px;
+  font: 600 10px/1 var(--rf-font);
+  font-style: normal;
+  color: #fff;
+  box-shadow: none;
+}
+.rf-fclear {
+  height: 26px;
+  padding: 0 10px;
+  border-radius: 999px;
+  font: 500 12.5px/1 var(--rf-font);
+  color: var(--rf-ink-2);
+  transition: color 160ms, background-color 160ms;
+}
+.rf-fclear:hover {
+  color: var(--rf-ink);
+  background: color-mix(in srgb, var(--rf-ink) 7%, transparent);
+}
+.rf-ftab-watch {
+  gap: 6px;
+}
+.rf-ftab-watch[aria-pressed="true"] {
+  color: var(--rf-ink);
+  /* no dot against a lit tab */
+  background-image: none;
+}
+.rf-ftab-watch[aria-pressed="true"]::after {
+  opacity: 1 !important;
+  background: color-mix(in srgb, var(--rf-hue) 28%, transparent);
+}
+.rf-fbar-end {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 38px;
+}
+.rf-fpill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 28px;
+  padding: 0 4px 0 11px;
+  border-radius: 999px;
+  background: var(--rf-hue);
+  color: #fff;
+  font-size: 12.5px;
+  font-weight: 500;
+  white-space: nowrap;
+  animation: rf-deal 320ms var(--rf-glide);
+}
+.rf-fpill button {
+  width: 22px;
+  height: 22px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  color: inherit;
+  transition: background-color 150ms;
+}
+.rf-fpill button:hover {
+  background: rgb(255 255 255 / 0.22);
+}
+.rf-fbar-count {
+  font-size: 13px;
+  color: var(--rf-ink-3);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* the open tab's page: folds open and shut by its height, its chips deal in */
+.rf-fpanel-wrap {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 380ms var(--rf-glide);
+}
+.rf-fbar[data-open] .rf-fpanel-wrap {
+  grid-template-rows: 1fr;
+}
+.rf-fpanel {
+  min-height: 0;
+  overflow: hidden;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  border-radius: 14px;
+  background: var(--rf-tabbg);
+  opacity: 0;
+  transition: opacity 220ms;
+}
+.rf-fbar[data-open] .rf-fpanel {
+  opacity: 1;
+}
+.rf-fchips {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 12px 0 12px 14px;
+  /* two rows, until asked for the rest */
+  max-height: calc(2 * 28px + 6px);
+  overflow: hidden;
+}
+.rf-fchips[data-all] {
+  max-height: none;
+}
+.rf-fchip {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 11px;
+  border-radius: 999px;
+  border: 1px solid var(--rf-chip-line);
+  background: var(--rf-bg);
+  color: var(--rf-ink-2);
+  font-size: 12.5px;
+  font-weight: 500;
+  white-space: nowrap;
+  transition:
+    background-color 160ms,
+    border-color 160ms,
+    color 160ms,
+    transform 200ms var(--rf-glide);
+  animation: rf-chip-in-r 560ms var(--rf-spring) calc(var(--i, 0) * 12ms) backwards;
+}
+.rf-fchips[data-dir="l"] .rf-fchip {
+  animation-name: rf-chip-in-l;
+}
+@keyframes rf-chip-in-r {
+  from {
+    opacity: 0;
+    transform: translate3d(18px, 0, 0);
+  }
+}
+@keyframes rf-chip-in-l {
+  from {
+    opacity: 0;
+    transform: translate3d(-18px, 0, 0);
+  }
+}
+.rf-fchip small {
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--rf-ink-3);
+  font-variant-numeric: tabular-nums;
+}
+@media (hover: hover) {
+  .rf-fchip:hover {
+    color: var(--rf-ink);
+    border-color: var(--rf-line-hover);
+  }
+}
+.rf-fchip:active {
+  transform: scale(0.95);
+  transition-duration: 90ms;
+}
+.rf-fchip[aria-pressed="true"] {
+  background: var(--rf-hue);
+  border-color: transparent;
+  color: #fff;
+}
+.rf-fchip[aria-pressed="true"] small {
+  color: rgb(255 255 255 / 0.75);
+}
+.rf-fmore {
+  flex: none;
+  height: 28px;
+  margin: 12px 12px 0 0;
+  padding: 0 10px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--rf-ink-2);
+  transition:
+    color 150ms,
+    background-color 150ms;
+}
+.rf-fmore:hover {
+  color: var(--rf-ink);
+  background: var(--rf-glass-hover);
+}
+
+/* ---------- the search panel (SearchPanel.tsx) ---------- */
+
+.rf-sp-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  padding: 11vh 16px 16px;
+  background: rgb(0 0 0 / 0.55);
+  animation: rf-fade-in 200ms ease-out;
+}
+:root[data-rf-theme="light"] .rf-sp-scrim {
+  background: rgb(15 16 17 / 0.22);
+}
+.rf-sp-scrim[data-closing] {
+  animation: rf-fade-out 150ms ease-in forwards;
+}
+@keyframes rf-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes rf-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+.rf-sp {
+  width: min(840px, 100%);
+  max-height: min(680px, 80vh);
+  display: flex;
+  flex-direction: column;
+  border-radius: 24px;
+  background: var(--rf-pop);
+  border: 1px solid var(--rf-chip-line);
+  box-shadow: 0 40px 100px -30px rgb(0 0 0 / 0.7);
+  overflow: hidden;
+  transform-origin: top center;
+  animation: rf-sp-in 300ms var(--rf-glide);
+}
+:root[data-rf-theme="light"] .rf-sp {
+  box-shadow: 0 40px 100px -30px rgb(15 16 17 / 0.35);
+}
+.rf-sp-scrim[data-closing] .rf-sp {
+  animation: rf-sp-out 150ms ease-in forwards;
+}
+@keyframes rf-sp-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, -10px, 0) scale(0.97);
+  }
+}
+@keyframes rf-sp-out {
+  to {
+    opacity: 0;
+    transform: translate3d(0, -4px, 0) scale(0.98);
+  }
+}
+.rf-sp :focus-visible {
+  outline: 2px solid var(--rf-focus);
+  outline-offset: 2px;
+}
+.rf-sp-top {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px 16px 14px 22px;
+  color: var(--rf-ink-3);
+}
+.rf-sp-top input {
+  flex: 1;
+  min-width: 0;
+  height: 36px;
+  border: 0;
+  outline: 0 !important;
+  background: none;
+  color: var(--rf-ink);
+  font: inherit;
+  font-size: 19px;
+  letter-spacing: -0.01em;
+}
+.rf-sp-top input::placeholder {
+  color: var(--rf-ink-3);
+}
+.rf-sp-top input::-webkit-search-cancel-button {
+  display: none;
+}
+.rf-sp-scopes {
+  flex: none;
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--rf-ink) 6%, transparent);
+}
+.rf-sp-scopes button {
+  width: 34px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  border-radius: 9px;
+  transition: background-color 160ms;
+}
+.rf-sp-scopes img {
+  width: 20px;
+  height: 20px;
+  opacity: 0.6;
+  filter: saturate(0.4);
+  transition:
+    opacity 200ms,
+    filter 200ms,
+    transform 320ms var(--rf-glide);
+}
+.rf-sp-scopes button:hover img {
+  opacity: 0.9;
+  filter: saturate(0.85);
+}
+.rf-sp-scopes button[aria-checked="true"] {
+  background: var(--rf-pop);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.25);
+}
+.rf-sp-scopes button[aria-checked="true"] img {
+  opacity: 1;
+  filter: none;
+  transform: scale(1.06);
+}
+.rf-sp-close {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  margin-left: 2px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  color: var(--rf-ink-2);
+  background: color-mix(in srgb, var(--rf-ink) 7%, transparent);
+  transition:
+    background-color 160ms,
+    color 160ms,
+    transform 260ms var(--rf-glide);
+}
+.rf-sp-close:hover {
+  color: var(--rf-ink);
+  background: color-mix(in srgb, var(--rf-ink) 13%, transparent);
+  transform: rotate(90deg);
+}
+.rf-sp-close:active {
+  transform: rotate(90deg) scale(0.92);
+  transition-duration: 120ms;
+}
+.rf-sp-recent {
+  flex: none;
+  display: flex;
+  gap: 8px;
+  padding: 0 22px 14px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.rf-sp-recent::-webkit-scrollbar {
+  display: none;
+}
+.rf-sp-chip {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid var(--rf-chip-line);
+  background: var(--rf-chip);
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--rf-ink);
+  white-space: nowrap;
+  transition:
+    background-color 160ms,
+    border-color 160ms,
+    transform 220ms var(--rf-glide);
+}
+.rf-sp-chip:hover,
+.rf-sp-chip:focus-visible {
+  background: var(--rf-glass-hover);
+  border-color: var(--rf-line-hover);
+}
+.rf-sp-chip:active {
+  transform: scale(0.96);
+}
+.rf-sp-chip img {
+  width: 20px;
+  height: 20px;
+  border-radius: 6px;
+  object-fit: cover;
+}
+.rf-sp-chip svg {
+  color: var(--rf-ink-3);
+}
+.rf-sp-chip small {
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--rf-ink-3);
+}
+.rf-sp-body {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 200px minmax(0, 1fr);
+  gap: 10px;
+  padding: 0 12px 12px;
+}
+.rf-sp-body[data-query] {
+  grid-template-columns: minmax(0, 1fr);
+}
+.rf-sp-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 2px 0;
+  overflow-y: auto;
+}
+.rf-sp-nav button {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 40px;
+  padding: 0 12px;
+  border-radius: 12px;
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--rf-ink-2);
+  text-align: left;
+  transition:
+    background-color 160ms,
+    color 160ms;
+}
+.rf-sp-nav button:hover {
+  color: var(--rf-ink);
+  background: var(--rf-glass);
+}
+.rf-sp-nav button[aria-current] {
+  color: var(--rf-ink);
+  background: color-mix(in srgb, var(--rf-ink) 8%, transparent);
+  font-weight: 600;
+}
+.rf-sp-main {
+  min-width: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 4px 10px 10px;
+  animation: rf-pane-in 280ms var(--rf-glide);
+}
+@keyframes rf-pane-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 6px, 0);
+  }
+}
+.rf-sp-block {
+  margin-bottom: 24px;
+}
+.rf-sp-block header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+.rf-sp-block h4 {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--rf-ink-3);
+}
+.rf-sp-more {
+  font-size: 13px;
+  color: var(--rf-ink-3);
+  transition: color 150ms;
+}
+.rf-sp-more:hover {
+  color: var(--rf-ink);
+}
+.rf-sp-apps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 26px;
+}
+.rf-sp-app {
+  width: 62px;
+  height: 62px;
+  border-radius: 17px;
+  transition: transform 280ms var(--rf-glide);
+}
+.rf-sp-app:hover {
+  transform: translate3d(0, -2px, 0) scale(1.04);
+}
+.rf-sp-app:active {
+  transform: scale(0.95);
+}
+.rf-sp-appicon {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  object-fit: cover;
+  box-shadow: 0 0 0 1px rgb(127 127 127 / 0.18);
+}
+.rf-sp-app .rf-sp-appicon {
+  width: 100%;
+  height: 100%;
+  border-radius: 17px;
+}
+.rf-sp-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(146px, 1fr));
+  gap: 10px;
+}
+.rf-sp-tile {
+  position: relative;
+  height: 128px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+  padding: 12px 14px;
+  border-radius: 16px;
+  border: 1px solid var(--rf-chip-line);
+  background: color-mix(in srgb, var(--rf-ink) 4%, transparent);
+  text-align: left;
+  overflow: hidden;
+  isolation: isolate;
+  transition:
+    background-color 180ms,
+    border-color 180ms,
+    transform 260ms var(--rf-glide);
+  animation: rf-rise 380ms var(--rf-glide) calc(var(--i, 0) * 25ms) backwards;
+}
+.rf-sp-tile b {
+  position: relative;
+  z-index: 1;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--rf-ink);
+}
+.rf-sp-tile small {
+  position: relative;
+  z-index: 1;
+  font-size: 12px;
+  color: var(--rf-ink-3);
+}
+.rf-sp-tile:hover {
+  background: color-mix(in srgb, var(--rf-ink) 8%, transparent);
+  border-color: var(--rf-line-hover);
+}
+.rf-sp-tile:active {
+  transform: scale(0.98);
+}
+.rf-sp-thumbs {
+  position: absolute;
+  right: 10px;
+  bottom: -22px;
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+}
+.rf-sp-thumbs img {
+  height: 100px;
+  width: auto;
+  max-width: 96px;
+  object-fit: cover;
+  object-position: top;
+  border-radius: 8px;
+  transition: transform 340ms var(--rf-glide);
+}
+.rf-sp-thumbs img:not([data-framed]) {
+  box-shadow: 0 6px 16px -6px rgb(0 0 0 / 0.5);
+}
+.rf-sp-thumbs img[data-framed] {
+  border-radius: 0;
+}
+.rf-sp-thumbs img:nth-child(2) {
+  transform: translate3d(0, 10px, 0);
+}
+.rf-sp-tile:hover .rf-sp-thumbs img:first-child {
+  transform: translate3d(0, -5px, 0);
+}
+.rf-sp-tile:hover .rf-sp-thumbs img:nth-child(2) {
+  transform: translate3d(0, 3px, 0);
+}
+.rf-sp-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.rf-sp-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.rf-sp-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--rf-ink);
+  text-align: left;
+  transition: background-color 150ms;
+}
+.rf-sp-row:hover,
+.rf-sp-row:focus-visible {
+  background: var(--rf-glass-hover);
+}
+.rf-sp-row-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rf-sp-row small {
+  flex: none;
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--rf-ink-3);
+}
+.rf-sp-row-apps {
+  display: flex;
+  padding-left: 6px;
+}
+.rf-sp-row-apps .rf-sp-appicon {
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  margin-left: -6px;
+  box-shadow: 0 0 0 2px var(--rf-pop);
+}
+.rf-sp-go {
+  width: 100%;
+  margin-bottom: 18px;
+  background: color-mix(in srgb, var(--rf-ink) 5%, transparent);
+  color: var(--rf-ink-2);
+}
+.rf-sp-go b {
+  font-weight: 600;
+  color: var(--rf-ink);
+}
+.rf-sp-go kbd {
+  font: 500 12px/1 var(--rf-font);
+  padding: 4px 7px;
+  border-radius: 6px;
+  border: 1px solid var(--rf-chip-line);
+  color: var(--rf-ink-3);
+}
+.rf-chip {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 24px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid var(--rf-chip-line);
+  background: var(--rf-chip);
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--rf-ink-2);
+  white-space: nowrap;
+  transition:
+    background-color 160ms,
+    color 160ms,
+    transform 220ms var(--rf-glide);
+  animation: rf-deal 380ms var(--rf-glide) calc(var(--i, 0) * 16ms) backwards;
+}
+@keyframes rf-deal {
+  from {
+    opacity: 0;
+    transform: translate3d(-10px, 0, 0);
+  }
+}
+.rf-chip:active,
+.rf-ribbit:active,
+.rf-icon-btn:active {
+  transform: scale(0.95);
+}
+.rf-chip:hover {
+  background: color-mix(in srgb, var(--rf-chip), var(--rf-ink) 6%);
+  color: var(--rf-ink);
+}
+.rf-chip[data-on] {
+  background: var(--rf-hue);
+  border-color: transparent;
+  color: #fff;
+}
+@media (pointer: coarse) {
+  /* slim to look at, 40px to touch */
+  .rf-chip {
+    position: relative;
+  }
+  .rf-chip::after {
+    content: "";
+    position: absolute;
+    inset: -9px -3px;
+  }
+}
+.rf-chip span {
+  font-size: 15px;
+  line-height: 1;
+  opacity: 0.8;
+}
+.rf-chip.sm {
+  height: 24px;
+  padding: 0 10px;
+  font-size: 12px;
+}
+
+
+/* the list and its preview (SearchPanel.tsx) */
+.rf-sp {
+  height: min(620px, 80vh);
+}
+.rf-sl-body {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr);
+  border-top: 1px solid var(--rf-chip-line);
+}
+.rf-sl {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 8px 8px 14px;
+  border-right: 1px solid var(--rf-chip-line);
+}
+.rf-sl-head {
+  padding: 14px 12px 6px;
+  font: 500 11.5px/1 var(--rf-font);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--rf-ink-3);
+}
+.rf-sl-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  height: 42px;
+  padding: 0 12px;
+  border-radius: 12px;
+  font: 500 14.5px/1 var(--rf-font);
+  color: var(--rf-ink-2);
+  cursor: pointer;
+  user-select: none;
+  animation: rf-sl-in 380ms var(--rf-spring) calc(var(--i, 0) * 12ms) backwards;
+}
+@keyframes rf-sl-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 4px, 0);
+  }
+}
+.rf-sl-row[data-active] {
+  color: var(--rf-ink);
+  background: color-mix(in srgb, var(--rf-ink) 7%, transparent);
+}
+.rf-sl-row[data-active]::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 11px;
+  bottom: 11px;
+  width: 3px;
+  border-radius: 3px;
+  background: var(--rf-hue);
+}
+.rf-sl-row[data-t="back"] {
+  color: var(--rf-ink);
+  font-weight: 600;
+}
+.rf-sl-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.rf-sl-row small {
+  flex: none;
+  font: 400 12.5px/1 var(--rf-font);
+  color: var(--rf-ink-3);
+  font-variant-numeric: tabular-nums;
+}
+.rf-sl-mark {
+  flex: none;
+  color: var(--rf-ink-3);
+}
+.rf-sl-row[data-active] .rf-sl-mark {
+  color: var(--rf-ink);
+}
+.rf-sl-row .rf-sp-appicon {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  flex: none;
+}
+.rf-sl-go {
+  flex: none;
+  color: var(--rf-ink-3);
+  transition: transform 300ms var(--rf-spring);
+}
+.rf-sl-row[data-active] .rf-sl-go {
+  transform: translateX(3px);
+  color: var(--rf-ink);
+}
+.rf-sl-empty {
+  padding: 24px 12px;
+  color: var(--rf-ink-3);
+  font-size: 14px;
+}
+
+.rf-sv {
+  min-height: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 20px 20px 0;
+  animation: rf-sv-in 260ms var(--rf-glide);
+}
+@keyframes rf-sv-in {
+  from {
+    opacity: 0;
+  }
+}
+.rf-sv header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.rf-sv header .rf-sp-appicon {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+}
+.rf-sv header div {
+  flex: 1;
+  min-width: 0;
+}
+.rf-sv header small {
+  display: block;
+  margin-bottom: 5px;
+  font: 500 11.5px/1 var(--rf-font);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--rf-ink-3);
+}
+.rf-sv h3 {
+  margin: 0;
+  font: 600 19px/1.15 var(--rf-font);
+  color: var(--rf-ink);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.rf-sv header b {
+  font: 600 13px/1 var(--rf-font);
+  padding: 7px 10px;
+  border-radius: 999px;
+  color: var(--rf-ink);
+  background: color-mix(in srgb, var(--rf-hue) 22%, transparent);
+  font-variant-numeric: tabular-nums;
+}
+/* the first few recordings, cut off at the bottom edge rather than squeezed */
+.rf-sv-grid {
+  columns: 3;
+  column-gap: 8px;
+  mask-image: linear-gradient(black 72%, transparent);
+}
+.rf-sv-grid img {
+  display: block;
+  width: 100%;
+  margin-bottom: 8px;
+  border-radius: 10px;
+  background: var(--rf-tile);
+  object-fit: cover;
+  animation: rf-sl-in 420ms var(--rf-spring) calc(var(--i, 0) * 30ms) backwards;
+}
+.rf-sv-opts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-content: flex-start;
+}
+.rf-sv-opts span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 11px;
+  border-radius: 999px;
+  border: 1px solid var(--rf-chip-line);
+  font: 500 12.5px/1 var(--rf-font);
+  color: var(--rf-ink-2);
+}
+.rf-sv-opts small {
+  color: var(--rf-ink-3);
+  font-weight: 400;
+}
+
+.rf-sl-keys {
+  flex: none;
+  display: flex;
+  gap: 18px;
+  padding: 10px 20px;
+  border-top: 1px solid var(--rf-chip-line);
+  font: 400 12px/1 var(--rf-font);
+  color: var(--rf-ink-3);
+}
+.rf-sl-keys kbd {
+  display: inline-grid;
+  place-items: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  margin-right: 3px;
+  border-radius: 6px;
+  border: 1px solid var(--rf-chip-line);
+  font: 500 11px/1 var(--rf-font);
+  color: var(--rf-ink-2);
+}
+@media (max-width: 860px) {
+  .rf-sl-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .rf-sl {
+    border-right: 0;
+  }
+  .rf-sv,
+  .rf-sl-keys {
+    display: none;
+  }
+}
+
+/* ---------- feed ---------- */
+
+.rf-main {
+  /* full width, like Pinterest: a wider screen gets more columns, not wider ones */
+  margin: 0 auto;
+  padding: 8px 24px 96px;
+}
+.rf-grid {
+  position: relative;
+  contain: layout style;
+  transition: opacity 180ms;
+}
+.rf-main[data-stale] .rf-grid {
+  opacity: 0.55;
+}
+
+.rf-card {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: block;
+  text-decoration: none;
+  color: inherit;
+  contain: layout style;
+  outline: none;
+}
+.rf-card-media {
+  position: relative;
+  overflow: hidden;
+  border-radius: 22px;
+  isolation: isolate;
+  /* rounded clipping on a transformed parent can drop out in Safari without this */
+  transform: translateZ(0);
+  transition:
+    transform 520ms var(--rf-glide),
+    box-shadow 520ms var(--rf-glide);
+}
+/*
+ * Hover lifts the picture a few pixels on a slow settle; a click presses it in
+ * quickly, then it springs back as the viewer takes over. Never while the page
+ * is moving, so scrolling past cards doesn't set them bobbing.
+ */
+@media (hover: hover) {
+  :root:not([data-rf-moving]) .rf-card:hover .rf-card-media {
+    transform: translate3d(0, -4px, 0);
+  }
+  :root:not([data-rf-moving]) .rf-card:not([data-framed]):hover .rf-card-media {
+    box-shadow: 0 14px 30px -18px rgb(0 0 0 / 0.55);
+  }
+}
+/* pressed while hovered has to outrank the hover above */
+:root:not([data-rf-moving]) .rf-card:hover:active .rf-card-media,
+.rf-card:active .rf-card-media {
+  transform: translate3d(0, -1px, 0) scale(0.985);
+  transition-duration: 140ms;
+}
+/*
+ * A close-up shows only the top (or bottom) of a phone, because that's all
+ * its recording holds. Instead of ending on a hard line, it dissolves there.
+ */
+.rf-card-media[data-cut="bottom"],
+.rf-strip-item[data-cut="bottom"] {
+  -webkit-mask-image: linear-gradient(to bottom, #000 72%, transparent 98%);
+  mask-image: linear-gradient(to bottom, #000 72%, transparent 98%);
+}
+.rf-card-media[data-cut="top"],
+.rf-strip-item[data-cut="top"] {
+  -webkit-mask-image: linear-gradient(to top, #000 72%, transparent 98%);
+  mask-image: linear-gradient(to top, #000 72%, transparent 98%);
+}
+.rf-card-media::after {
+  /* a hairline on the image edge so white screens don't melt into a white page */
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1px rgb(127 127 127 / 0.14);
+  pointer-events: none;
+  z-index: 3;
+}
+.rf-card-media img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0;
+  transition: opacity 320ms var(--rf-ease);
+}
+.rf-card-media img[data-loaded] {
+  opacity: 1;
+}
+.rf-card-media[data-framed] {
+  /* the screen alone, rounded like the phone's own (--rf-r is set per card from the frame);
+     no fill of its own, which would show as a dark line round a light screen */
+  background: transparent;
+  border-radius: var(--rf-r, 30px);
+}
+
+/*
+ * A phone card's hover: the faintest lift of the page behind the whole card,
+ * phone and caption, with no edge and no blur, so it reads as "this one"
+ * without competing with the glass of the controls above. The title shows in
+ * that block, under the phone, in place of the app's name.
+ */
+.rf-card[data-framed]::before {
+  content: "";
+  position: absolute;
+  /* even padding all round, and a corner that stays concentric with the screen's */
+  inset: -8px;
+  z-index: -1;
+  border-radius: calc(var(--rf-r, 30px) + 8px);
+  background: transparent;
+  transform: scale(0.97);
+  transition:
+    background-color 260ms var(--rf-ease),
+    transform 520ms var(--rf-glide);
+  pointer-events: none;
+}
+.rf-card-cap-text {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  display: grid;
+}
+.rf-card-cap-text > span {
+  grid-area: 1 / 1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition:
+    opacity 200ms var(--rf-ease),
+    transform 260ms var(--rf-ease);
+}
+.rf-card-cap-title {
+  opacity: 0;
+  transform: translateY(4px);
+  color: var(--rf-ink);
+}
+@media (hover: hover) {
+  :root:not([data-rf-moving]) .rf-card[data-framed]:hover::before {
+    background: var(--rf-card-glass);
+    transform: none;
+  }
+  :root:not([data-rf-moving]) .rf-card[data-framed]:hover .rf-card-app {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  :root:not([data-rf-moving]) .rf-card[data-framed]:hover .rf-card-cap-title {
+    opacity: 1;
+    transform: none;
+  }
+}
+.rf-card-media[data-framed]::after {
+  display: none;
+}
+
+/* a playing recording (Media.tsx): filling its box, or inside a framed phone's screen */
+.rf-media-fill,
+.rf-media-screen {
+  position: absolute;
+  overflow: hidden;
+}
+.rf-media-fill {
+  inset: 0;
+}
+.rf-media-screen {
+  /* rounded clipping of a video needs its own layer in Safari */
+  transform: translateZ(0);
+}
+.rf-card-media .rf-media-bezel,
+.rf-media-bezel {
+  position: absolute;
+  inset: auto;
+  opacity: 1;
+  object-fit: fill;
+  pointer-events: none;
+}
+
+.rf-card[data-hidden] .rf-card-media {
+  visibility: hidden;
+}
+.rf-card:focus-visible .rf-card-media {
+  outline: 2px solid var(--rf-accent);
+  outline-offset: 2px;
+}
+.rf-card-preview {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  opacity: 0;
+  transition: opacity 240ms var(--rf-ease);
+  z-index: 1;
+}
+.rf-card-preview[data-on] {
+  opacity: 1;
+}
+.rf-card-preview video,
+.rf-v-video video {
+  position: absolute;
+  object-fit: fill;
+  pointer-events: none;
+}
+.rf-card-dur,
+.rf-card-title {
+  position: absolute;
+  z-index: 2;
+  opacity: 0;
+  transition: opacity 200ms var(--rf-ease), transform 260ms var(--rf-ease);
+  pointer-events: none;
+}
+.rf-card-dur {
+  top: 10px;
+  right: 10px;
+  padding: 3px 7px;
+  border-radius: 999px;
+  background: rgb(0 0 0 / 0.55);
+  color: #fff;
+  font: 600 11px/1.2 var(--rf-font);
+  font-variant-numeric: tabular-nums;
+}
+.rf-card-title {
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 28px 12px 12px;
+  color: #fff;
+  /* the wash is light, so the words carry their own soft dark halo */
+  text-shadow: 0 1px 2px rgb(0 0 0 / 0.45), 0 0 14px rgb(0 0 0 / 0.35);
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.35;
+  transform: translateY(6px);
+}
+/*
+ * Under the title: the dark wash it always had, and behind it a blur that
+ * ramps from nothing to strong towards the bottom edge. A single backdrop blur
+ * would cut off in a hard line; four layers at doubling strength, each masked
+ * to start a little lower, add up to a smooth ramp. They only exist visibly
+ * on the one card under the pointer, so the cost is one card's worth.
+ */
+.rf-card-shade {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  /* short and soft: on a white screen a tall dark band read as a black flash */
+  height: 34%;
+  max-height: 150px;
+  z-index: 2;
+  pointer-events: none;
+}
+/*
+ * The wash fades; the blurs don't. Chromium draws a backdrop blur whose
+ * parent is fading in as solid black until it has rendered it, which was a
+ * second-long black patch under the title. So the wash is its own layer with
+ * the opacity, and each blur animates its own strength up from none.
+ */
+.rf-card-shade::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  opacity: 0;
+  transition: opacity 360ms var(--rf-ease);
+  background: linear-gradient(to top, rgb(0 0 0 / 0.5), rgb(0 0 0 / 0.22) 50%, transparent);
+}
+.rf-card-shade i {
+  position: absolute;
+  inset: 0;
+  /* a backdrop blur is not clipped by its parent's rounded corners in
+     Chromium: each layer carries them itself, or the blur ends in a square */
+  border-radius: inherit;
+  transition:
+    backdrop-filter 360ms var(--rf-ease),
+    -webkit-backdrop-filter 360ms var(--rf-ease);
+}
+.rf-card-shade i:nth-child(1) {
+  --blur: 1px;
+  mask-image: linear-gradient(to bottom, transparent 0%, #000 25%);
+}
+.rf-card-shade i:nth-child(2) {
+  --blur: 3px;
+  mask-image: linear-gradient(to bottom, transparent 25%, #000 50%);
+}
+.rf-card-shade i:nth-child(3) {
+  --blur: 6px;
+  mask-image: linear-gradient(to bottom, transparent 45%, #000 70%);
+}
+.rf-card-shade i:nth-child(4) {
+  --blur: 12px;
+  mask-image: linear-gradient(to bottom, transparent 65%, #000 90%);
+}
+
+@media (hover: hover) {
+  :root:not([data-rf-moving]) .rf-card:hover .rf-card-shade::before {
+    opacity: 1;
+  }
+  :root:not([data-rf-moving]) .rf-card:hover .rf-card-shade i {
+    -webkit-backdrop-filter: blur(var(--blur));
+    backdrop-filter: blur(var(--blur));
+  }
+  :root:not([data-rf-moving]) .rf-card:hover .rf-card-dur,
+  :root:not([data-rf-moving]) .rf-card:hover .rf-card-title {
+    opacity: 1;
+    transform: none;
+  }
+}
+.rf-card-cap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 34px;
+  padding: 0 2px;
+  font-size: 14px;
+  font-weight: 400;
+  color: var(--rf-ink-2);
+  overflow: hidden;
+}
+.rf-card-app {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.rf-app-icon {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  /* icons are round everywhere, with a hairline so a white one keeps its edge */
+  border-radius: 50%;
+  object-fit: cover;
+  background: var(--rf-surface-3);
+  box-shadow: 0 0 0 1px rgb(127 127 127 / 0.18);
+}
+.rf-app-initial {
+  display: grid;
+  place-items: center;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--rf-ink-2);
+  background: var(--rf-surface-3);
+}
+
+.rf-app-banner {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 18px 4px 26px;
+}
+.rf-app-banner > img,
+.rf-app-banner > .rf-app-initial {
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  object-fit: cover;
+  font-size: 24px;
+  box-shadow: 0 0 0 1px rgb(127 127 127 / 0.18);
+}
+.rf-app-banner div {
+  flex: 1;
+  min-width: 0;
+}
+.rf-app-banner h1 {
+  margin: 0;
+  font-size: 28px;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+}
+.rf-app-banner p {
+  margin: 4px 0 0;
+  color: var(--rf-ink-2);
+}
+
+.rf-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  padding: 120px 24px;
+  color: var(--rf-ink-2);
+  text-align: center;
+}
+.rf-empty b {
+  color: var(--rf-ink);
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.rf-skeleton {
+  columns: 3;
+  column-gap: 28px;
+}
+.rf-skeleton div {
+  break-inside: avoid;
+  margin-bottom: 50px;
+  border-radius: 22px;
+  background: var(--rf-surface-2);
+  animation: rf-pulse 1.4s ease-in-out infinite;
+}
+@keyframes rf-pulse {
+  50% {
+    opacity: 0.45;
+  }
+}
+
+.rf-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid var(--rf-line-2);
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--rf-ink);
+  text-decoration: none;
+  transition: background-color 120ms;
+}
+.rf-btn:hover {
+  background: var(--rf-surface-2);
+}
+.rf-link {
+  font-size: 12.5px;
+  font-weight: 400;
+  color: var(--rf-ink-2);
+}
+.rf-link:hover {
+  color: var(--rf-ink);
+}
+
+/* ---------- viewer ---------- */
+
+.rf-viewer {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  outline: none;
+}
+.rf-v-scrim {
+  position: absolute;
+  inset: 0;
+  background: var(--rf-scrim);
+}
+.rf-v-sheet {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 400px;
+}
+.rf-v-stage {
+  --stage-h: calc(100dvh - 56px - 52px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  padding: 28px 84px;
+}
+.rf-player {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+}
+.rf-v-frame {
+  position: relative;
+  width: min(100%, var(--fw));
+  overflow: hidden;
+  border-radius: 18px;
+  cursor: pointer;
+  transform-origin: 0 0;
+  box-shadow: 0 24px 80px var(--rf-shade);
+  isolation: isolate;
+  animation: rf-swap 260ms var(--rf-ease);
+}
+@keyframes rf-swap {
+  from {
+    opacity: 0.4;
+  }
+}
+/* a framed phone stands on its own; a close-up is cut by the frame's edge, a soft one */
+.rf-v-frame[data-framed] {
+  background: transparent;
+  box-shadow: none;
+}
+.rf-v-frame > img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.rf-v-video {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  opacity: 0;
+  transition: opacity 260ms var(--rf-ease);
+}
+.rf-v-video[data-on] {
+  opacity: 1;
+}
+.rf-v-loading {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 2px solid rgb(255 255 255 / 0.35);
+  border-top-color: #fff;
+  animation: rf-spin 700ms linear infinite;
+  filter: drop-shadow(0 1px 2px rgb(0 0 0 / 0.4));
+}
+@keyframes rf-spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+.rf-controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: min(100%, max(var(--fw), 320px));
+  height: 42px;
+}
+.rf-ctl {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: var(--rf-surface-3);
+  color: var(--rf-ink);
+}
+.rf-track {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  height: 24px;
+  cursor: pointer;
+  touch-action: none;
+}
+.rf-track i {
+  position: relative;
+  flex: 1;
+  height: 3px;
+  border-radius: 3px;
+  overflow: hidden;
+  background: var(--rf-line-2);
+}
+.rf-track i::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--rf-ink);
+  transform-origin: left;
+  transform: scaleX(var(--p, 0));
+}
+.rf-time {
+  flex: none;
+  font-size: 12px;
+  color: var(--rf-ink-3);
+  font-variant-numeric: tabular-nums;
+}
+.rf-speeds {
+  flex: none;
+  display: flex;
+  padding: 2px;
+  border-radius: 999px;
+  background: var(--rf-surface-2);
+}
+.rf-speed {
+  height: 26px;
+  padding: 0 9px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 400;
+  color: var(--rf-ink-3);
+  font-variant-numeric: tabular-nums;
+}
+.rf-speed[data-on] {
+  background: var(--rf-surface-3);
+  color: var(--rf-ink);
+}
+
+/* on a wide screen the controls stand in a column beside the phone, the bar running down */
+@media (min-width: 861px) {
+  .rf-player {
+    display: grid;
+    /* the phone's column is its own width, so the column and the phone can't wait on each other */
+    grid-template-columns: minmax(0, 1fr) min(var(--fw), calc(100% - 140px)) minmax(0, 1fr);
+    align-items: center;
+    column-gap: 18px;
+  }
+  .rf-player > .rf-v-frame {
+    grid-column: 2;
+    grid-row: 1;
+    width: 100%;
+  }
+  .rf-controls {
+    grid-column: 1;
+    grid-row: 1;
+    justify-self: end;
+    flex-direction: column;
+    width: auto;
+    height: min(62%, 420px);
+    min-height: 260px;
+    gap: 12px;
+    padding: 8px 6px;
+    border-radius: 999px;
+  }
+  .rf-track {
+    flex-direction: column;
+    width: 24px;
+    height: auto;
+  }
+  .rf-track i {
+    width: 3px;
+    height: auto;
+  }
+  .rf-track i::before {
+    transform-origin: top;
+    transform: scaleY(var(--p, 0));
+  }
+  .rf-speeds {
+    flex-direction: column;
+  }
+  .rf-speed {
+    width: 38px;
+    padding: 0;
+  }
+}
+
+.rf-info {
+  height: 100dvh;
+  box-sizing: border-box;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 28px 26px 48px;
+  background: var(--rf-bg);
+  border-left: 1px solid var(--rf-line);
+}
+.rf-info-app {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0 0 18px;
+  padding-right: 48px;
+  text-align: left;
+}
+.rf-info-app img,
+.rf-info-app .rf-app-initial {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px rgb(127 127 127 / 0.18);
+  object-fit: cover;
+  flex: none;
+  font-size: 17px;
+}
+.rf-info-app span {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.rf-info-app b {
+  font-size: 15px;
+  font-weight: 600;
+}
+.rf-info-app small {
+  font-size: 14px;
+  color: var(--rf-ink-3);
+}
+.rf-info-app:hover b {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.rf-info-title {
+  margin: 0 0 14px;
+  font-size: 21px;
+  line-height: 1.25;
+  letter-spacing: -0.015em;
+  text-wrap: balance;
+}
+.rf-info-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 18px;
+}
+.rf-info-desc {
+  min-height: 60px;
+  margin-bottom: 20px;
+}
+.rf-info-desc p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.65;
+  color: var(--rf-ink-2);
+  text-wrap: pretty;
+}
+.rf-info-desc i {
+  display: block;
+  height: 10px;
+  margin: 8px 0 12px;
+  border-radius: 4px;
+  background: var(--rf-surface-2);
+  animation: rf-pulse 1.4s ease-in-out infinite;
+}
+.rf-info-desc i:last-child {
+  width: 60%;
+}
+.rf-info-actions {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 30px;
+}
+.rf-strip {
+  margin-bottom: 28px;
+}
+.rf-strip header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+.rf-strip h3 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+.rf-strip-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  /* each card is its own shape (from the catalog), so a short one doesn't stretch to its row */
+  align-items: start;
+  gap: 8px;
+}
+.rf-strip-item {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  border-radius: 10px;
+  transition: transform 420ms var(--rf-glide);
+}
+/* a framed phone carries its own rounded bezel: nothing to clip */
+.rf-strip-item[data-framed] {
+  overflow: visible;
+  border-radius: 0;
+}
+@media (hover: hover) {
+  .rf-strip-item:hover {
+    transform: translate3d(0, -3px, 0);
+  }
+}
+.rf-strip-item:active {
+  transform: scale(0.97);
+  transition-duration: 120ms;
+}
+.rf-strip-item img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.rf-v-close,
+.rf-v-nav {
+  position: absolute;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: var(--rf-surface-2);
+  color: var(--rf-ink);
+  border: 1px solid var(--rf-line);
+  transition: background-color 120ms, transform 160ms var(--rf-ease);
+}
+.rf-v-close:hover,
+.rf-v-nav:hover {
+  background: var(--rf-surface-3);
+}
+.rf-v-nav:active,
+.rf-v-close:active {
+  transform: scale(0.94);
+}
+.rf-v-close {
+  top: 20px;
+  right: 22px;
+}
+.rf-v-nav {
+  top: 50%;
+  margin-top: -22px;
+}
+.rf-v-nav.prev {
+  left: 20px;
+}
+.rf-v-nav.next {
+  right: calc(400px + 20px);
+}
+
+/* ---------- small screens ---------- */
+
+/* the sections drop to a row of their own under the logo and search */
+@media (max-width: 1000px) {
+  .rf-bar {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      "home find actions"
+      "secs secs secs";
+    gap: 8px 14px;
+    padding: 10px 16px 6px;
+  }
+  .rf-bar-start {
+    display: contents;
+  }
+  .rf-home {
+    grid-area: home;
+  }
+  .rf-secs {
+    grid-area: secs;
+    justify-self: start;
+    max-width: 100%;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .rf-secs::-webkit-scrollbar {
+    display: none;
+  }
+  .rf-find {
+    grid-area: find;
+  }
+  .rf-head-actions {
+    grid-area: actions;
+  }
+  .rf-fbar {
+    padding-inline: 16px;
+  }
+}
+@media (max-width: 1100px) {
+  .rf-v-sheet {
+    grid-template-columns: minmax(0, 1fr) 340px;
+  }
+  .rf-v-nav.next {
+    right: calc(340px + 16px);
+  }
+  .rf-v-stage {
+    padding: 28px 72px;
+  }
+}
+
+@media (max-width: 860px) {
+  .rf-fbar {
+    padding: 0 0 10px;
+  }
+  .rf-ftabs-row {
+    gap: 0;
+  }
+  .rf-ftabs {
+    padding-inline: 22px;
+  }
+  .rf-fbar-count {
+    display: none;
+  }
+  .rf-fbar-end:empty {
+    display: none;
+  }
+  .rf-fbar-end {
+    padding-right: 12px;
+  }
+  .rf-fpanel {
+    margin-inline: 12px;
+  }
+  .rf-ftab {
+    padding: 0 13px;
+    font-size: 13px;
+  }
+  /* all four sections fit a 375px phone */
+  .rf-sec {
+    height: 34px;
+    gap: 5px;
+    padding: 0 10px 0 7px;
+    font-size: 14px;
+  }
+  .rf-sec-icon {
+    width: 18px;
+    height: 18px;
+  }
+  .rf-ribbit span {
+    display: none;
+  }
+  .rf-ribbit {
+    padding: 0 12px;
+  }
+  .rf-find kbd {
+    display: none;
+  }
+  .rf-find-btn {
+    height: 40px;
+    font-size: 14px;
+  }
+  /* search takes the whole screen */
+  .rf-sp-scrim {
+    padding: 0;
+  }
+  .rf-sp {
+    width: 100%;
+    height: 100%;
+    max-height: none;
+    border-radius: 0;
+    border: 0;
+  }
+  .rf-sp-top {
+    padding: 12px 12px 10px 16px;
+  }
+  .rf-sp-top input {
+    font-size: 17px;
+  }
+  .rf-sp-scopes button {
+    width: 30px;
+  }
+  .rf-sp-recent {
+    padding: 0 16px 10px;
+  }
+  .rf-sp-body {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    padding: 0 6px 6px;
+  }
+  .rf-sp-nav {
+    flex-direction: row;
+    overflow-x: auto;
+    scrollbar-width: none;
+    padding: 0 10px 8px;
+  }
+  .rf-sp-nav button {
+    height: 34px;
+    font-size: 14px;
+  }
+  .rf-sp-tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .rf-main {
+    padding: 6px 8px 80px;
+  }
+  .rf-skeleton {
+    columns: 2;
+    column-gap: 12px;
+  }
+  .rf-card-media {
+    border-radius: 12px;
+  }
+  .rf-card-cap {
+    font-size: 12px;
+    gap: 6px;
+  }
+  .rf-app-icon {
+    width: 18px;
+    height: 18px;
+  }
+
+  /* the viewer becomes a full-screen sheet: the recording on top, the notes under it */
+  .rf-v-scrim {
+    background: var(--rf-bg);
+  }
+  .rf-v-sheet {
+    display: block;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    transition: transform 320ms var(--rf-ease);
+  }
+  .rf-v-stage {
+    --stage-h: min(64dvh, 640px);
+    padding: 60px 16px 6px;
+    touch-action: none;
+  }
+  .rf-info {
+    height: auto;
+    overflow: visible;
+    border-left: 0;
+    padding: 18px 18px 56px;
+    background: transparent;
+  }
+  .rf-v-nav {
+    display: none;
+  }
+  .rf-v-close {
+    position: fixed;
+    top: 10px;
+    right: 12px;
+    width: 40px;
+    height: 40px;
+  }
+  .rf-info-app {
+    padding-right: 0;
+  }
+  .rf-speed {
+    padding: 0 7px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 1ms !important;
+    animation-duration: 1ms !important;
+  }
+}
+
+/*
+ * Three steps of weight: regular for everything by default, medium for names
+ * and actions, semibold for the open section and titles.
+ */
+.rf-ribbit,
+.rf-chip[data-on],
+.rf-card-app,
+.rf-card-title,
+.rf-card-dur,
+.rf-app-initial,
+.rf-info-app b,
+.rf-strip h3,
+.rf-btn,
+.rf-empty b,
+.rf-speed[data-on] {
+  font-weight: 500;
+}
+.rf-info-title,
+.rf-app-banner h1 {
+  font-weight: 600;
+  letter-spacing: -0.015em;
+}

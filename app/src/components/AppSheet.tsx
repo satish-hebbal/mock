@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Home as HomeIcon, Keyboard, Moon, Sun, X, type LucideIcon } from 'lucide-react'
 import { useStudio, type AppMode } from '../store'
 import { TOOLS, toolGlow, toolTint } from '../lib/tools'
+import { RfrncLink } from './RfrncLink'
 import { ToolAurora } from './ToolAurora'
 import { SHEET_SEAM } from '../lib/interlock'
 import { rt } from '../lib/runtime'
@@ -183,6 +184,10 @@ export function AppSheet() {
                 </button>
               )
             })}
+          </div>
+
+          <div className="mt-2">
+            <RfrncLink size="sheet" />
           </div>
 
           <div className="mt-5 flex items-center gap-1">

@@ -37,3 +37,6 @@ public/models/*.glb
 assets-src/**
 !assets-src/preset-bgs/
 !assets-src/preset-bgs/manifest.json
+
+# Gilroy is a paid font and this repo is public: local only, the page falls back to Urbanist
+public/rfrnc/fonts/

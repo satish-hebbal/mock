@@ -1,0 +1,126 @@
+/*
+ * The rfrnc wordmark, on its own so both pages can draw it: rfrnc's header,
+ * and the banner that links to it from Ribbit's home and menu. Every token
+ * has a fallback because the editor does not define rfrnc's. The hover
+ * (the vowels coming back) is driven by whatever element carries
+ * .rf-logo-host, so the whole banner can trigger it, not just the mark.
+ */
+
+.rf-logo {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  padding: 0.12em 0;
+  font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
+  font-weight: 700;
+  letter-spacing: -0.055em;
+  line-height: 1;
+  color: var(--rf-ink, var(--tx, currentColor));
+  user-select: none;
+}
+.rf-logo-mark {
+  display: inline-flex;
+  align-items: baseline;
+}
+.rf-logo-c {
+  display: inline-block;
+}
+.rf-logo-c[data-flip] {
+  transform: scaleX(-1);
+}
+.rf-logo-v {
+  /* no width at all: the word never changes size, so nothing beside it moves */
+  position: relative;
+  display: inline-block;
+  width: 0;
+  height: 0;
+}
+/* the missing letter, handwritten small in wine red above the word (or below it) */
+.rf-logo-e {
+  position: absolute;
+  left: -0.17em;
+  top: -1.3em;
+  width: 0.34em;
+  height: 0.34em;
+  overflow: visible;
+  pointer-events: none;
+  transform: rotate(var(--lean, 0deg));
+}
+.rf-logo-v[data-below] .rf-logo-e {
+  top: 0.44em;
+}
+.rf-logo-e path {
+  fill: none;
+  stroke: var(--rf-accent, #a8324c);
+  stroke-width: 0.12;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  /* hidden at rest: a round cap leaves a dot even where nothing is drawn yet */
+  opacity: 0;
+  transition:
+    stroke-dashoffset 160ms ease-in,
+    opacity 160ms ease-in;
+}
+/* the grease-pencil arrow from the letter into its gap, drawn after the letter lands */
+.rf-logo-arrow {
+  position: absolute;
+  left: -0.2em;
+  top: -0.94em;
+  width: 0.4em;
+  height: 0.34em;
+  overflow: visible;
+  pointer-events: none;
+}
+.rf-logo-arrow {
+  transform: rotate(var(--tilt, 0deg));
+  transform-origin: 50% 100%;
+}
+.rf-logo-v[data-below] .rf-logo-arrow {
+  top: 0.06em;
+  /* flipped, its point is at the top: it leans about that point, so it still lands in the gap */
+  transform-origin: 50% 0%;
+  transform: scaleY(-1) rotate(var(--tilt, 0deg));
+}
+.rf-logo-arrow path {
+  fill: none;
+  stroke: var(--rf-accent, #a8324c);
+  stroke-width: 0.036;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  opacity: 0;
+  transition:
+    stroke-dashoffset 160ms ease-in,
+    opacity 160ms ease-in;
+}
+.rf-logo-dot {
+  width: 0.2em;
+  height: 0.2em;
+  margin-left: 0.09em;
+  border-radius: 50%;
+  background: var(--rf-accent, #a8324c);
+  align-self: flex-end;
+  margin-bottom: 0.05em;
+  transition: transform 420ms var(--rf-ease, cubic-bezier(0.19, 1, 0.22, 1));
+}
+
+@media (hover: hover) {
+  /* written first, then the arrow from it into the gap */
+  .rf-logo-host:hover .rf-logo-e path {
+    stroke-dashoffset: 0;
+    opacity: 1;
+    transition:
+      stroke-dashoffset 340ms cubic-bezier(0.5, 0, 0.3, 1) var(--d, 0ms),
+      opacity 0ms var(--d, 0ms);
+  }
+  .rf-logo-host:hover .rf-logo-arrow path {
+    stroke-dashoffset: 0;
+    opacity: 0.92;
+    transition:
+      stroke-dashoffset 360ms cubic-bezier(0.6, 0, 0.3, 1) calc(var(--d, 0ms) + 300ms),
+      opacity 0ms calc(var(--d, 0ms) + 300ms);
+  }
+}

@@ -18,6 +18,7 @@ import { useStudio, type AppMode } from '../../store'
 import { TouchUI } from '../../lib/touch'
 import { modeFromLocation, writeMode } from '../../lib/routes'
 import { TOOLS, toolGlow, toolTint } from '../../lib/tools'
+import { RfrncLink } from '../RfrncLink'
 import { seam } from '../../lib/interlock'
 import { UILayer } from '../ui'
 import { Mascot } from '../Mascot'
@@ -106,6 +107,10 @@ function MobileHome() {
                 </div>
               </button>
             ))}
+          </div>
+
+          <div className="mt-3 shrink-0">
+            <RfrncLink size="phone" />
           </div>
 
           {/* the foot, on the shore: one quiet line and the theme */}

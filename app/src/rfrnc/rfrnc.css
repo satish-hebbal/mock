@@ -6,14 +6,14 @@
  */
 
 :root {
-  --rf-bg: #08090a;
-  --rf-surface: #0f1011;
-  --rf-surface-2: #141516;
+  --rf-bg: #0e0e0e;
+  --rf-surface: #141414;
+  --rf-surface-2: #19191a;
   /* loading: the block and the light that sweeps across it */
-  --rf-skel: #18191c;
+  --rf-skel: #1b1b1c;
   --rf-gleam: rgb(255 255 255 / 0.07);
-  --rf-surface-3: #1c1d20;
-  --rf-line: #23252a;
+  --rf-surface-3: #212122;
+  --rf-line: #272729;
   --rf-line-2: #34343a;
   --rf-ink: #f7f8f8;
   --rf-ink-2: rgb(255 255 255 / 0.58);
@@ -24,7 +24,7 @@
   /* a lighter wine for the focus ring: the accent itself is too dark on near-black */
   --rf-focus: #e0708a;
   --rf-scrim: rgb(4 5 6 / 0.94);
-  --rf-head: rgb(8 9 10 / 0.82);
+  --rf-head: rgb(14 14 14 / 0.82);
   --rf-shade: rgb(0 0 0 / 0.45);
   /* the ground a framed phone stands on */
   --rf-tile: #0c0d0f;
@@ -49,14 +49,14 @@
 }
 
 :root[data-rf-theme="light"] {
-  --rf-bg: #fdfdfc;
-  --rf-surface: #f7f7f8;
-  --rf-surface-2: #f1f1f3;
-  --rf-skel: #eeeeec;
+  --rf-bg: #f7f7f3;
+  --rf-surface: #f0f0ec;
+  --rf-surface-2: #eaeae6;
+  --rf-skel: #ebebe6;
   --rf-gleam: rgb(255 255 255 / 0.85);
-  --rf-surface-3: #e8e8eb;
-  --rf-line: #e6e6ea;
-  --rf-line-2: #d4d4da;
+  --rf-surface-3: #e3e3de;
+  --rf-line: #e1e1dc;
+  --rf-line-2: #d1d1cb;
   --rf-ink: #0f1011;
   --rf-ink-2: rgb(0 0 0 / 0.68);
   /* 0.56 on white is 4.9:1 */
@@ -64,7 +64,7 @@
   --rf-accent: #7b1e34;
   --rf-focus: #7b1e34;
   --rf-scrim: rgb(250 250 251 / 0.97);
-  --rf-head: rgb(253 253 252 / 0.86);
+  --rf-head: rgb(247 247 243 / 0.86);
   --rf-shade: rgb(15 16 17 / 0.12);
   --rf-tile: #fafafb;
   --rf-glass: rgb(255 255 255 / 0.4);
@@ -262,10 +262,17 @@ a {
  */
 .rf-bar {
   display: grid;
-  grid-template-columns: 1fr minmax(220px, 520px) 1fr;
+  /* logo and search on the left, sections and buttons on the right */
+  grid-template-columns: auto minmax(220px, 480px) minmax(max-content, 1fr);
   align-items: center;
-  gap: 20px;
+  gap: 24px;
   padding: 12px 24px 10px;
+}
+.rf-bar-end {
+  justify-self: end;
+  display: flex;
+  align-items: center;
+  gap: 18px;
 }
 .rf-bar-start {
   display: flex;
@@ -529,9 +536,9 @@ a {
 .rf-ribbit {
   display: flex;
   align-items: center;
-  gap: 7px;
+  gap: 3px;
   height: var(--rf-ctl-h);
-  padding: 0 14px 0 12px;
+  padding: 0 11px 0 12px;
   border-radius: 999px;
   text-decoration: none;
   font-weight: 600;
@@ -546,6 +553,13 @@ a {
 .rf-ribbit:hover {
   background: var(--rf-glass-hover);
   color: var(--rf-ink);
+}
+/* the arrow says "leaves rfrnc"; it nudges that way on hover */
+.rf-ribbit svg {
+  transition: transform 220ms var(--rf-glide);
+}
+.rf-ribbit:hover svg {
+  transform: translate(1.5px, -1.5px);
 }
 
 /* one thin, solid, quiet line round the Ribbit link */
@@ -596,6 +610,26 @@ a {
 }
 .rf-ftabs::-webkit-scrollbar {
   display: none;
+}
+/*
+ * On a wide screen the tabs sit centred under the search, with the count on
+ * the right: three columns, the outer two equal, so the middle one is the
+ * page's centre whatever the count says. An empty first column balances it.
+ */
+@media (min-width: 861px) {
+  .rf-ftabs-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, max-content) minmax(0, 1fr);
+  }
+  .rf-ftabs-row::before {
+    content: "";
+  }
+  .rf-ftabs {
+    flex: none;
+  }
+  .rf-fbar-end {
+    justify-self: end;
+  }
 }
 .rf-ftab {
   position: relative;
@@ -2691,7 +2725,8 @@ a {
     gap: 8px 14px;
     padding: 10px 16px 6px;
   }
-  .rf-bar-start {
+  .rf-bar-start,
+  .rf-bar-end {
     display: contents;
   }
   .rf-home {

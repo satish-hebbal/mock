@@ -156,7 +156,8 @@ export interface Filter {
   q: string
   /** picked tags, from any of the filter tabs */
   tags: string[]
-  app: string
+  /** picked apps, sites and companies: any of them */
+  apps: string[]
   /** picked app categories (Finance, Health & Fitness...) */
   cats: string[]
 }
@@ -181,17 +182,17 @@ export function applyFilter(items: Item[], f: Filter, kindOf: (tag: string) => s
   return items.filter(
     (it) =>
       (f.section === 'all' || it.k === f.section) &&
-      (!f.app || it.n === f.app) &&
+      (!f.apps.length || f.apps.includes(it.n)) &&
       (!f.cats.length || f.cats.includes(it.c)) &&
       anyOf.every((ts) => ts.some((t) => it.tags.includes(t))) &&
       words.every((w) => it.hay.includes(w)),
   )
 }
 
-/** a pick from outside the tabs (the search panel, the viewer): one tag or category, as a fresh filter */
-export type Pick = Partial<Filter> & { tag?: string; cat?: string }
-export function fromPick({ tag, cat, ...rest }: Pick): Partial<Filter> {
-  return { ...rest, ...(tag ? { tags: [tag] } : {}), ...(cat ? { cats: [cat] } : {}) }
+/** a pick from outside the tabs (the search panel, the viewer): one tag, category or app, as a fresh filter */
+export type Pick = Partial<Filter> & { tag?: string; cat?: string; app?: string }
+export function fromPick({ tag, cat, app, ...rest }: Pick): Partial<Filter> {
+  return { ...rest, ...(tag ? { tags: [tag] } : {}), ...(cat ? { cats: [cat] } : {}), ...(app ? { apps: [app] } : {}) }
 }
 
 /*

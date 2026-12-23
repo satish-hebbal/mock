@@ -1,5 +1,5 @@
 import { useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { Cancel01Icon, Moon02Icon, Search01Icon, Sun03Icon } from '@hugeicons/core-free-icons'
+import { ArrowUpRight01Icon, Cancel01Icon, Moon02Icon, Search01Icon, Sun03Icon } from '@hugeicons/core-free-icons'
 import { FilterBar } from './Browse'
 import { applyFilter, fromPick, iconUrl, type Pick as PickPatch, itemPath, keyFromPath, loadCatalog, loadDetails, SECTIONS, type Catalog, type Filter, type Item } from './data'
 import { Grid } from './Grid'
@@ -22,7 +22,7 @@ import { Viewer } from './Viewer'
  * "close" no matter how far you have stepped.
  */
 
-const EMPTY: Filter = { section: 'all', q: '', tags: [], app: '', cats: [] }
+const EMPTY: Filter = { section: 'all', q: '', tags: [], apps: [], cats: [] }
 
 function filterFromUrl(): Filter {
   const p = new URLSearchParams(location.search)
@@ -31,7 +31,7 @@ function filterFromUrl(): Filter {
     section: s === 'shots' || s === 'appsites' || s === 'motion' ? s : 'all',
     q: p.get('q') ?? '',
     tags: p.getAll('tag'),
-    app: p.get('app') ?? '',
+    apps: p.getAll('app'),
     cats: p.getAll('cat'),
   }
 }
@@ -41,7 +41,7 @@ function searchFor(f: Filter) {
   if (f.section !== 'all') p.set('s', f.section)
   if (f.q) p.set('q', f.q)
   for (const t of f.tags) p.append('tag', t)
-  if (f.app) p.set('app', f.app)
+  for (const a of f.apps) p.append('app', a)
   for (const c of f.cats) p.append('cat', c)
   const s = p.toString()
   return s ? `?${s}` : ''
@@ -226,7 +226,6 @@ export function RfrncApp() {
             >
               <Logo />
             </a>
-            <Sections value={filter.section} onChange={(section) => update({ section, tags: [], cats: [] })} />
           </div>
 
           {/* a field to look at, a panel to search in (SearchPanel) */}
@@ -243,14 +242,18 @@ export function RfrncApp() {
             )}
           </div>
 
+          {/* the sections and the page's own buttons share the right end */}
+          <div className="rf-bar-end">
+          <Sections value={filter.section} onChange={(section) => update({ section, tags: [], cats: [] })} />
           <div className="rf-head-actions">
             <button className="rf-icon-btn" onClick={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))} aria-label={theme === 'dark' ? 'Light theme' : 'Dark theme'} title={theme === 'dark' ? 'Light theme' : 'Dark theme'}>
               <Icon icon={theme === 'dark' ? Sun03Icon : Moon02Icon} size={20} />
             </button>
-            <a className="rf-ribbit" href="/" title="Ribbit: free mockup tools">
-              <img src="/frog-logo.svg" alt="" width="18" height="16" />
-              <span>Ribbit</span>
+            <a className="rf-ribbit" href="/" title="Ribbit: free mockup tools" aria-label="Ribbit: free mockup tools">
+              <img src="/frog-logo.svg" alt="" width="20" height="18" />
+              <Icon icon={ArrowUpRight01Icon} size={15} stroke={2.2} />
             </a>
+          </div>
           </div>
         </div>
 
@@ -258,14 +261,15 @@ export function RfrncApp() {
       </header>
 
       <main ref={main} className="rf-main" data-stale={stale ? '' : undefined}>
-        {cat && filter.app && (
+        {/* one brand picked: its own page header. Several: the feed speaks for itself */}
+        {cat && filter.apps.length === 1 && (
           <div className="rf-app-banner">
-            {iconUrl(cat, filter.app) ? <img src={iconUrl(cat, filter.app)!} alt="" /> : <span className="rf-app-initial">{filter.app.charAt(0)}</span>}
+            {iconUrl(cat, filter.apps[0]) ? <img src={iconUrl(cat, filter.apps[0])!} alt="" /> : <span className="rf-app-initial">{filter.apps[0].charAt(0)}</span>}
             <div>
-              <h1>{filter.app}</h1>
-              <p>{[cat.apps[filter.app]?.c, `${items.length} recording${items.length === 1 ? '' : 's'}`].filter(Boolean).join(' · ')}</p>
+              <h1>{filter.apps[0]}</h1>
+              <p>{[cat.apps[filter.apps[0]]?.c, `${items.length} recording${items.length === 1 ? '' : 's'}`].filter(Boolean).join(' · ')}</p>
             </div>
-            <button className="rf-btn" onClick={() => update({ app: '' })}>
+            <button className="rf-btn" onClick={() => update({ apps: [] })}>
               Clear
             </button>
           </div>

@@ -64,10 +64,13 @@ export function FilterBar({ cat, s, filter, count, onChange }: { cat: Catalog | 
   const [tab, setTab] = useState<TabId | null>(null)
   const [all, setAll] = useState(false)
   const [find, setFind] = useState('')
+  // the brands picked when the tab opened lead its list; the order then holds
+  // still while more are picked, so no chip jumps out from under the pointer
+  const [lead, setLead] = useState<string[]>([])
   const into = useIntoFeed()
   const [folded, setFolded] = useState(false)
   const loose = filter.tags.filter((t) => !groups.some((g) => g.tags?.includes(t)))
-  const picked = filter.cats.length + filter.tags.length
+  const picked = filter.cats.length + filter.tags.length + filter.apps.length
 
   // a new section is a new set of tabs, all shut
   useEffect(() => {
@@ -127,12 +130,13 @@ export function FilterBar({ cat, s, filter, count, onChange }: { cat: Catalog | 
     if (!s) return []
     if (!brands) return g ? optionsOf(s, g) : []
     const q = find.trim().toLowerCase()
+    const on = new Set(lead)
     return [...s.apps]
       .filter(([n]) => !q || n.toLowerCase().includes(q))
-      .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+      .sort((a, b) => +on.has(b[0]) - +on.has(a[0]) || b[1] - a[1] || a[0].localeCompare(b[0]))
       .map(([value, count]) => ({ value, count }))
-  }, [s, g, brands, find])
-  const sel = brands ? (filter.app ? [filter.app] : []) : g ? selOf(g, filter) : []
+  }, [s, g, brands, find, lead])
+  const sel = brands ? filter.apps : g ? selOf(g, filter) : []
 
   // does a third row exist? then the panel offers the rest
   const chips = useRef<HTMLDivElement>(null)
@@ -158,6 +162,7 @@ export function FilterBar({ cat, s, filter, count, onChange }: { cat: Catalog | 
       return
     }
     setTab(id)
+    if (id === 'brands') setLead(filter.apps)
     setFolded(false)
     setAll(false)
     setFind('')
@@ -212,24 +217,30 @@ export function FilterBar({ cat, s, filter, count, onChange }: { cat: Catalog | 
               className="rf-ftab"
               aria-selected={open === 'brands'}
               aria-controls="rf-fpanel"
-              data-on={filter.app ? '' : undefined}
-              title={filter.app ? `Brand: ${filter.app}` : undefined}
+              data-on={filter.apps.length ? '' : undefined}
+              title={filter.apps.length ? `Brands: ${filter.apps.join(', ')}` : undefined}
               style={{ ['--i' as string]: groups.length }}
               onClick={() => choose('brands')}
             >
               <span className="rf-ftab-label">{BRANDS.label}</span>
-              {filter.app && <i className="rf-ftab-dot" aria-label={`, ${filter.app} picked`} />}
+              {filter.apps.length > 0 && <i className="rf-ftab-dot" aria-label={`, ${filter.apps.join(', ')} picked`} />}
             </button>
           )}
         </div>
         <div className="rf-fbar-end">
           {filter.q && <Pill title="search" label={`“${filter.q}”`} onClear={() => onChange({ q: '' })} />}
-          {filter.app && <Pill title="app" label={filter.app} onClear={() => onChange({ app: '' })} />}
+          {filter.apps.length > 0 && (
+            <Pill
+              title={filter.apps.length === 1 ? filter.apps[0] : 'brands'}
+              label={filter.apps.length === 1 ? filter.apps[0] : `${filter.apps.length} brands`}
+              onClear={() => onChange({ apps: [] })}
+            />
+          )}
           {loose.map((t) => (
             <Pill key={t} title={t} label={t} onClear={() => onChange({ tags: filter.tags.filter((x) => x !== t) })} />
           ))}
           {picked > 1 && (
-            <button className="rf-fclear" onClick={() => onChange({ tags: [], cats: [] })}>
+            <button className="rf-fclear" onClick={() => onChange({ tags: [], cats: [], apps: [] })}>
               Clear all
             </button>
           )}
@@ -266,7 +277,7 @@ export function FilterBar({ cat, s, filter, count, onChange }: { cat: Catalog | 
                       aria-pressed={sel.includes(o.value)}
                       tabIndex={open ? 0 : -1}
                       style={{ ['--i' as string]: Math.min(i, 18) }}
-                      onClick={() => onChange(brands ? { app: filter.app === o.value ? '' : o.value } : toggle(g!, filter, o.value))}
+                      onClick={() => onChange(brands ? { apps: filter.apps.includes(o.value) ? filter.apps.filter((a) => a !== o.value) : [...filter.apps, o.value] } : toggle(g!, filter, o.value))}
                     >
                       {icon && <img src={icon} alt="" width="18" height="18" loading="lazy" />}
                       {o.value}

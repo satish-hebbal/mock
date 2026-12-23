@@ -12,7 +12,7 @@
  * no desktop panels, and each tool hydrates only when it is opened.
  */
 
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect } from 'react'
 import { Moon, Sun } from 'lucide-react'
 import { useStudio, type AppMode } from '../../store'
 import { TouchUI } from '../../lib/touch'
@@ -21,11 +21,8 @@ import { TOOLS, toolGlow, toolTint } from '../../lib/tools'
 import { RfrncLink } from '../RfrncLink'
 import { seam } from '../../lib/interlock'
 import { UILayer } from '../ui'
-import { Mascot } from '../Mascot'
 import { SiteMark } from '../ToolRail'
 import { ToolAurora } from '../ToolAurora'
-import { PondBackground, PondWeather } from '../PondBackground'
-import type { EnvName } from '../../pond/environments'
 import { SignalMobile } from '../../signal/SignalMobile'
 import { AsciiMobile } from '../../ascii/AsciiMobile'
 import { InvoiceMobile } from '../../invoice/InvoiceMobile'
@@ -43,41 +40,25 @@ const ON_PHONE: AppMode[] = ['signal', 'ascii', 'invoice', 'shots', 'draw', 'stu
 const PHONE_SEAM = seam({ gutter: 12, step: 20, radius: 16, pad: 16 })
 
 /**
- * The launcher, on a phone: the desktop's pond, reshaped for a tall screen.
- *
- * The same live water (koi, frogs, lily pads, weather) in the same rounded
- * frame, and the same shore: the engine measures the cards and raises the page
- * up round them, so two columns of three get a shore cut to their shape just as
- * the desktop's single row does, with the same interlocked pair at its head.
- *
- * It is one screen and never scrolls. The shore is drawn from where the cards
- * are, so a page that scrolled would drag the whole landscape up and down under
- * the thumb; everything is sized from the screen's height instead, and the
- * water takes whatever the cards and the foot leave. On a short phone that is
- * a strip of pond; on a tall one it is a picture.
- *
- * The frog sits on the water top left, level with the weather in the other
- * corner, and a tap anywhere on the pond does what a click does on the
- * desktop: pads dip, koi scatter, frogs jump.
+ * The launcher, on a phone: the Ribbit mark centred in the open space above
+ * the tools, the interlocked pair at the head of two columns, the reference
+ * library under them, and a quiet foot. One screen, never scrolls: the open
+ * space takes whatever height the cards and the foot leave.
  */
 function MobileHome() {
   const theme = useStudio((s) => s.theme)
   const setMode = useStudio((s) => s.setMode)
   const tools = TOOLS.filter((t) => ON_PHONE.includes(t.id) && !t.soon)
-  const contentRef = useRef<HTMLDivElement>(null)
-  const [picked, setPicked] = useState<{ env: EnvName; theme: string } | null>(null)
-  const env: EnvName = picked && picked.theme === theme ? picked.env : theme === 'light' ? 'midday' : 'overcast'
-
   return (
     <div className="h-full px-2 pt-[calc(env(safe-area-inset-top)+8px)] pb-[calc(env(safe-area-inset-bottom)+8px)]">
       <div className="home-pond relative h-full overflow-hidden rounded-2xl">
-        <PondBackground contentRef={contentRef} env={env} light={theme === 'light'} />
-
-        {/* the side inset leaves a strip of water down both sides of the cards,
-            the way the desktop's row has water past both ends */}
-        <div ref={contentRef} className="relative flex h-full flex-col overflow-hidden px-7 pb-3">
-          {/* open water: whatever height the cards and the foot leave */}
-          <div className="min-h-24 flex-1" />
+        <div className="relative flex h-full flex-col overflow-hidden px-5 pb-3">
+          {/* the mark, centred in whatever height the cards and the foot leave */}
+          <div className="flex min-h-24 flex-1 flex-col items-center justify-center text-center">
+            <img src="/frog-logo.svg" alt="" width="52" height="47" className="mb-3" />
+            <h1 className="t-headline text-(--tx)">Ribbit</h1>
+            <p className="mt-1 t-body-sm text-(--tx2)">Free mockups, visual tools and 2,400+ real UI references.</p>
+          </div>
 
           <div className="tool-row grid shrink-0 grid-cols-2 gap-3" style={PHONE_SEAM.row}>
             {tools.map((t, i) => (
@@ -164,11 +145,6 @@ function MobileHome() {
           </div>
         </div>
 
-        {/* the frog on the water, level with the weather in the other corner */}
-        <div className="pond-mark absolute top-2.5 left-2.5 z-1">
-          <Mascot size={30} awaken="contact" />
-        </div>
-        <PondWeather value={env} onChange={(next) => setPicked({ env: next, theme })} />
       </div>
     </div>
   )

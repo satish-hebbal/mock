@@ -15,30 +15,33 @@ import { Logo } from '../rfrnc/Logo'
  * the phones, so the banner and the page it opens behave like one thing.
  */
 
-// five recordings that read at thumbnail size, chosen by hand from the catalog
-const FAN = ['shots-0838', 'shots-0888', 'shots-0793', 'shots-2202', 'shots-1495']
-// the thumbnails' version (tv in public/rfrnc/catalog.json): Ribbit's pages don't
-// load the catalog, and the thumbnails are cached for a week
-const TV = 4
+// four brands from the library, as a face pile ahead of the count
+const BRANDS: [string, string][] = [
+  ['Duolingo', '15b10c3484'],
+  ['Spotify', '2a0cb6b42a'],
+  ['Airbnb', '6d785501e2'],
+  ['Instagram', '5721bbef40'],
+]
 
 export function RfrncLink({ size = 'home' }: { size?: 'home' | 'sheet' | 'phone' }) {
-  const fan = size === 'phone' ? FAN.slice(1, 4) : FAN
   return (
     <a href="/rfrnc" className="rfrnc-link rf-logo-host" data-size={size}>
       <span className="rfrnc-link-copy">
         <Logo size={size === 'home' ? 28 : size === 'sheet' ? 20 : 22} />
-        <span className="rfrnc-link-text">
-          <span className="rfrnc-link-title">
-            2,400+ real UI interactions
-            <ArrowUpRight className="rfrnc-link-arrow" size={size === 'home' ? 15 : 13} strokeWidth={2} />
+        <span className="rfrnc-link-body">
+          <span className="rfrnc-link-brands" aria-hidden="true">
+            {BRANDS.map(([name, id], i) => (
+              <img key={name} src={`/rfrnc/t/i/${id}.webp`} alt="" title={name} loading="lazy" decoding="async" draggable={false} style={{ ['--i' as string]: i }} />
+            ))}
           </span>
-          {size !== 'sheet' && <span className="rfrnc-link-sub">Screens, sites and motion from real apps, for reference.</span>}
+          <span className="rfrnc-link-text">
+            <span className="rfrnc-link-title">
+              2,400+ real UI interactions
+              <ArrowUpRight className="rfrnc-link-arrow" size={size === 'home' ? 15 : 13} strokeWidth={2} />
+            </span>
+            {size !== 'sheet' && <span className="rfrnc-link-sub">Screens, sites and motion from real apps, for reference.</span>}
+          </span>
         </span>
-      </span>
-      <span className="rfrnc-link-fan" aria-hidden="true">
-        {fan.map((k, i) => (
-          <img key={k} src={`/rfrnc/t/${k}.webp?v=${TV}`} alt="" loading="lazy" decoding="async" draggable={false} style={{ ['--i' as string]: i - (fan.length - 1) / 2 }} />
-        ))}
       </span>
     </a>
   )

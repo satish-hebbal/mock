@@ -1,19 +1,13 @@
-import { useRef, useState } from 'react'
 import { useStudio } from '../store'
 import { TOOLS, toolGlow, toolTint } from '../lib/tools'
 import { ToolAurora } from './ToolAurora'
 import { RfrncLink } from './RfrncLink'
 import { HOME_SEAM } from '../lib/interlock'
-import { PondBackground, PondWeather } from './PondBackground'
-import type { EnvName } from '../pond/environments'
 
 /*
- * The home page sits on a live pond (src/pond). Only the top of the page is water: a solid shore in
- * the page colour rises to frame the card row, so the cards sit on the page as they always have and
- * the pond is scenery above them.
- *
- * The weather follows the theme, overcast on dark and midday on light, until someone picks one from
- * the pond's corner; a pick holds until the theme changes.
+ * The home page: the Ribbit mark and its one line, centred over the tools.
+ * (It used to sit on a live WebGL pond, which cost more than it gave: the page
+ * was slow to start and slow to scroll, so the pond is gone.)
  *
  * The first two cards interlock, and the rest stand clear.
  *
@@ -26,15 +20,10 @@ import type { EnvName } from '../pond/environments'
  */
 export function Home() {
   const setMode = useStudio((s) => s.setMode)
-  const theme = useStudio((s) => s.theme)
-  const contentRef = useRef<HTMLDivElement>(null)
-  const [picked, setPicked] = useState<{ env: EnvName; theme: string } | null>(null)
-  const env: EnvName = picked && picked.theme === theme ? picked.env : theme === 'light' ? 'midday' : 'overcast'
 
   return (
     <div className="home-pond relative h-full overflow-hidden rounded-xl">
-      <PondBackground contentRef={contentRef} env={env} light={theme === 'light'} />
-      <div ref={contentRef} className="relative h-full overflow-y-auto">
+      <div className="relative h-full overflow-y-auto">
         {/* the bottom padding matches the sides, so the hint is inset from the edge
             by the same amount the content is rather than floating above a band of
             nothing */}
@@ -56,6 +45,12 @@ export function Home() {
             stay neighbours at every size.
           */}
           <div className="my-auto">
+            {/* the brand, centred over the row */}
+            <div className="mb-10 flex flex-col items-center text-center">
+              <img src="/frog-logo.svg" alt="" width="64" height="58" className="mb-4" />
+              <h1 className="t-headline text-(--tx)">Ribbit</h1>
+              <p className="mt-1 t-body text-(--tx2)">Free mockups, visual tools and 2,400+ real UI references. No sign-up.</p>
+            </div>
             <div
               className="tool-row grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6"
               style={HOME_SEAM.row}
@@ -105,17 +100,12 @@ export function Home() {
           </div>
           </div>
 
-          {/* The brand sits on the page at the foot, where the shortcuts hint used
-              to be, so the pond above the cards stays clear. Auto margins round
-              the tools keep the row centred in the space over it. */}
-          <div className="mt-10 flex flex-col items-center text-center">
-            <h1 className="t-headline text-(--tx)">Ribbit</h1>
-            <p className="mt-1 t-body text-(--tx2)">Free tools for mockups, visuals and invoices. No sign-up.</p>
-            <span className="mt-1 t-caption tabular-nums text-(--tx3)">v{__APP_VERSION__}</span>
+          {/* the version, quietly at the foot */}
+          <div className="mt-10 flex justify-center">
+            <span className="t-caption tabular-nums text-(--tx3)">v{__APP_VERSION__}</span>
           </div>
         </div>
       </div>
-      <PondWeather value={env} onChange={(next) => setPicked({ env: next, theme })} />
     </div>
   )
 }

@@ -4328,8 +4328,8 @@ html:has(.m-app) body {
   align-items: center;
   justify-content: space-between;
   gap: 24px;
-  height: 112px;
-  padding-left: 22px;
+  height: 84px;
+  padding: 0 22px;
   overflow: hidden;
   border-radius: var(--tool-radius, 16px);
   border: 1px solid var(--line);
@@ -4382,47 +4382,46 @@ html:has(.m-app) body {
   color: var(--tx);
   transform: translate(2px, -2px);
 }
-.rfrnc-link-fan {
-  position: relative;
+.rfrnc-link-body {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+}
+/* four brand logos, overlapping like a face pile */
+.rfrnc-link-brands {
+  display: flex;
   flex: none;
-  align-self: stretch;
-  width: 320px;
-  margin-right: 14px;
+  padding-left: 8px;
 }
-.rfrnc-link-fan img {
-  position: absolute;
-  bottom: -58px;
-  left: 50%;
-  /* each is a phone in its bezel on a transparent margin (8% a side), so the
-     shadow follows the phone's outline rather than the image's box */
-  width: 80px;
-  aspect-ratio: 420 / 788;
-  filter: drop-shadow(0 8px 14px rgb(0 0 0 / 0.4));
-  transform-origin: 50% 140%;
-  transform: translateX(calc(-50% + var(--i) * 56px)) rotate(calc(var(--i) * 6deg));
-  transition: transform 520ms var(--ease-smooth);
+.rfrnc-link-brands img {
+  width: 30px;
+  height: 30px;
+  margin-left: -8px;
+  border-radius: 50%;
+  object-fit: cover;
+  background: var(--panel);
+  /* a ring in the banner's own colour cuts each logo from the one under it */
+  box-shadow: 0 0 0 2px var(--raised), 0 2px 6px rgb(0 0 0 / 0.16);
+  transform: translateX(0);
+  transition: transform 420ms var(--ease-smooth);
 }
-.rfrnc-link:hover .rfrnc-link-fan img {
-  transform: translateX(calc(-50% + var(--i) * 62px)) translateY(-18px) rotate(calc(var(--i) * 8deg));
+.rfrnc-link:hover .rfrnc-link-brands img {
+  transform: translateX(calc(var(--i) * 3px));
 }
 .rfrnc-link[data-size="sheet"] {
   height: 60px;
   border-radius: 12px;
   padding-left: 14px;
 }
+.rfrnc-link[data-size="sheet"] .rfrnc-link-brands img,
+.rfrnc-link[data-size="phone"] .rfrnc-link-brands img {
+  width: 24px;
+  height: 24px;
+  margin-left: -7px;
+}
 .rfrnc-link[data-size="sheet"] .rfrnc-link-title {
   font-size: 13px;
-}
-.rfrnc-link[data-size="sheet"] .rfrnc-link-fan {
-  width: 240px;
-}
-.rfrnc-link[data-size="sheet"] .rfrnc-link-fan img {
-  width: 56px;
-  bottom: -50px;
-  transform: translateX(calc(-50% + var(--i) * 40px)) rotate(calc(var(--i) * 6deg));
-}
-.rfrnc-link[data-size="sheet"]:hover .rfrnc-link-fan img {
-  transform: translateX(calc(-50% + var(--i) * 44px)) translateY(-10px) rotate(calc(var(--i) * 8deg));
 }
 .rfrnc-link[data-size="phone"] {
   height: 84px;
@@ -4445,16 +4444,6 @@ html:has(.m-app) body {
 }
 .rfrnc-link[data-size="phone"] .rfrnc-link-sub {
   display: none;
-}
-.rfrnc-link[data-size="phone"] .rfrnc-link-fan {
-  /* wider than the three phones: the tilt swings the outer ones past the box */
-  width: 146px;
-  margin-right: 4px;
-}
-.rfrnc-link[data-size="phone"] .rfrnc-link-fan img {
-  width: 58px;
-  bottom: -44px;
-  transform: translateX(calc(-50% + var(--i) * 34px)) rotate(calc(var(--i) * 7deg));
 }
 @media (max-width: 1279px) {
   .rfrnc-link[data-size="home"] .rfrnc-link-sub {

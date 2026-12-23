@@ -1,4 +1,4 @@
-import { ArrowLeft01Icon, ArrowRight01Icon, Cancel01Icon, PauseIcon, PlayIcon } from '@hugeicons/core-free-icons'
+import { ArrowLeft01Icon, ArrowRight01Icon, Cancel01Icon, Copy01Icon, PauseIcon, PlayIcon, Tick02Icon } from '@hugeicons/core-free-icons'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import {
   cutSide,
@@ -290,6 +290,7 @@ function Info({
 }) {
   const [details, setDetails] = useState<Record<string, string> | null>(null)
   const [copied, setCopied] = useState(false)
+  const [copiedDesc, setCopiedDesc] = useState(false)
   useEffect(() => {
     let live = true
     void loadDetails().then((d) => live && setDetails(d))
@@ -339,7 +340,31 @@ function Info({
       )}
 
       <div className="rf-info-desc">
-        {desc ? <p>{desc}</p> : details ? null : <><i /><i /><i /></>}
+        {desc ? (
+          <p>
+            {desc}
+            <button
+              className="rf-copy"
+              data-done={copiedDesc ? '' : undefined}
+              aria-label={copiedDesc ? 'Copied' : 'Copy description'}
+              title={copiedDesc ? 'Copied' : 'Copy description'}
+              onClick={() => {
+                void navigator.clipboard?.writeText(desc).then(() => {
+                  setCopiedDesc(true)
+                  setTimeout(() => setCopiedDesc(false), 1400)
+                })
+              }}
+            >
+              <Icon icon={copiedDesc ? Tick02Icon : Copy01Icon} size={15} />
+            </button>
+          </p>
+        ) : details ? null : (
+          <>
+            <i />
+            <i />
+            <i />
+          </>
+        )}
       </div>
 
       <div className="rf-info-actions">

@@ -623,27 +623,37 @@ a {
   position: relative;
   z-index: 1;
 }
-/* hover: a soft rounded shape inside the tab, like a browser's */
-.rf-ftab:not([aria-selected="true"])::after {
+/*
+ * Hover is the label alone brightening. A filled hover shape beside the open
+ * tab always collides with that tab's curved foot (it can't share the foot's
+ * curve and still read as a separate button), so the only surface in the row
+ * is the open tab itself. The ::after is kept, empty, for the focus ring.
+ */
+.rf-ftab::after {
   content: "";
   position: absolute;
-  inset: 5px 4px;
+  inset: 7px 6px;
   border-radius: 9px;
-  background: var(--rf-glass-hover);
   opacity: 0;
-  transition: opacity 160ms;
+  transition:
+    opacity 160ms,
+    box-shadow 160ms;
 }
 @media (hover: hover) {
   .rf-ftab:not([aria-selected="true"]):hover {
     color: var(--rf-ink);
   }
-  .rf-ftab:not([aria-selected="true"]):hover::after {
-    opacity: 1;
+  .rf-ftab:not([aria-selected="true"]):hover .rf-ftab-label {
+    transform: translateY(-1px);
   }
 }
+/* keyboard focus: a ring round that same inner shape, never the tab's open-bottomed outline */
 .rf-ftab:focus-visible {
-  outline: 2px solid var(--rf-focus);
-  outline-offset: -4px;
+  outline: none;
+}
+.rf-ftab:focus-visible::after {
+  opacity: 1;
+  box-shadow: 0 0 0 2px var(--rf-focus);
 }
 .rf-ftab[aria-selected="true"] {
   color: var(--rf-ink);
@@ -656,8 +666,9 @@ a {
 .rf-ftab-plate {
   position: absolute;
   left: 0;
-  bottom: 0;
-  height: 38px;
+  /* a pixel down into the panel, so no hairline can open where they meet */
+  bottom: -1px;
+  height: 39px;
   width: 0;
   border-radius: 12px 12px 0 0;
   background: var(--rf-tabbg);
@@ -675,21 +686,31 @@ a {
     width 620ms var(--rf-spring),
     opacity 200ms;
 }
+/*
+ * the curved feet. Each is a pixel wider than the curve, tucked a pixel under
+ * the plate (same opaque colour, so the overlap can't show), so that on any
+ * fractional position mid-spring there is never a seam between foot and tab.
+ */
 .rf-ftab-plate::before,
 .rf-ftab-plate::after {
   content: "";
   position: absolute;
   bottom: 0;
-  width: var(--rf-flare);
+  width: calc(var(--rf-flare) + 1px);
   height: var(--rf-flare);
+  background-repeat: no-repeat;
 }
 .rf-ftab-plate::before {
   left: calc(-1 * var(--rf-flare));
-  background: radial-gradient(circle at 0 0, transparent calc(var(--rf-flare) - 0.5px), var(--rf-tabbg) var(--rf-flare));
+  background:
+    radial-gradient(circle at 0 0, transparent calc(var(--rf-flare) - 0.6px), var(--rf-tabbg) var(--rf-flare)) 0 0 / var(--rf-flare) 100% no-repeat,
+    linear-gradient(var(--rf-tabbg), var(--rf-tabbg)) 100% 0 / 1px 100% no-repeat;
 }
 .rf-ftab-plate::after {
   right: calc(-1 * var(--rf-flare));
-  background: radial-gradient(circle at 100% 0, transparent calc(var(--rf-flare) - 0.5px), var(--rf-tabbg) var(--rf-flare));
+  background:
+    radial-gradient(circle at 100% 0, transparent calc(var(--rf-flare) - 0.6px), var(--rf-tabbg) var(--rf-flare)) 100% 0 / var(--rf-flare) 100% no-repeat,
+    linear-gradient(var(--rf-tabbg), var(--rf-tabbg)) 0 0 / 1px 100% no-repeat;
 }
 /* the label settles with the same spring as the surface reaches it */
 .rf-ftab-label {
@@ -751,9 +772,19 @@ a {
   /* no dot against a lit tab */
   background-image: none;
 }
-.rf-ftab-watch[aria-pressed="true"]::after {
-  opacity: 1 !important;
-  background: color-mix(in srgb, var(--rf-hue) 28%, transparent);
+/* on: the label and icon take the section's colour, with the same dot a picked tab gets */
+.rf-ftab-watch[aria-pressed="true"] {
+  color: color-mix(in srgb, var(--rf-hue) 55%, var(--rf-ink));
+  font-weight: 600;
+}
+.rf-ftab-watch[aria-pressed="true"]::before {
+  content: "";
+  order: 3;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--rf-hue);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--rf-hue) 22%, transparent);
 }
 .rf-fbar-end {
   flex: none;
@@ -2337,12 +2368,31 @@ a {
     transform-origin: top;
     transform: scaleY(var(--p, 0));
   }
+  /* a column of round buttons, the picked speed a filled circle, evenly apart */
+  /* exactly as wide as the play button above it (34px) */
   .rf-speeds {
     flex-direction: column;
+    align-items: center;
+    gap: 3px;
+    padding: 2px;
   }
   .rf-speed {
-    width: 38px;
+    width: 30px;
+    height: 30px;
     padding: 0;
+    border-radius: 50%;
+    font-size: 9.5px;
+    letter-spacing: -0.03em;
+    transition:
+      background-color 160ms,
+      color 160ms,
+      transform 200ms var(--rf-glide);
+  }
+  .rf-speed:hover {
+    color: var(--rf-ink);
+  }
+  .rf-speed:active {
+    transform: scale(0.92);
   }
 }
 
@@ -2413,6 +2463,31 @@ a {
   line-height: 1.65;
   color: var(--rf-ink-2);
   text-wrap: pretty;
+}
+/* a small copy button sitting at the end of the description, after its last word */
+.rf-copy {
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  margin-left: 4px;
+  vertical-align: -6px;
+  border-radius: 7px;
+  color: var(--rf-ink-3);
+  transition:
+    color 150ms,
+    background-color 150ms,
+    transform 180ms var(--rf-glide);
+}
+.rf-copy:hover {
+  color: var(--rf-ink);
+  background: var(--rf-surface-2);
+}
+.rf-copy:active {
+  transform: scale(0.9);
+}
+.rf-copy[data-done] {
+  color: var(--rf-ink);
 }
 .rf-info-desc i {
   display: block;

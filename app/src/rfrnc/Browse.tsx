@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { ArrowDown01Icon, Cancel01Icon } from '@hugeicons/core-free-icons'
 import { iconUrl, type Catalog, type Filter } from './data'
 import { Icon } from './Icon'
@@ -78,6 +78,16 @@ function letterOf(name: string): string {
   const c = name.normalize('NFD').charAt(0).toUpperCase()
   return c >= 'A' && c <= 'Z' ? c : '#'
 }
+/** a sorted list cut into runs, one per starting letter */
+function runs<T extends { value: string }>(list: T[], picked: Set<string>): [string, T[]][] {
+  const out: [string, T[]][] = []
+  for (const o of list) {
+    const L = picked.has(o.value) ? 'Selected' : letterOf(o.value)
+    if (out.length && out[out.length - 1][0] === L) out[out.length - 1][1].push(o)
+    else out.push([L, [o]])
+  }
+  return out
+}
 const collator = new Intl.Collator(undefined, { sensitivity: 'base', numeric: true })
 /** letters first in A to Z, then the rest (numbers, symbols) */
 function byName(a: string, b: string): number {
@@ -93,13 +103,66 @@ function byName(a: string, b: string): number {
  */
 function AZ({ letters, active, onJump }: { letters: Set<string>; active: string; onJump: (l: string, smooth: boolean) => void }) {
   const ref = useRef<HTMLDivElement>(null)
+  const spans = useRef<(HTMLSpanElement | null)[]>([])
   const [scrub, setScrub] = useState<{ l: string; y: number } | null>(null)
   const last = useRef('')
+
+  /*
+   * Magnification, as Apple's Dock does it: every letter swells by how near
+   * the pointer is, on a bell curve, so the one under it is largest and its
+   * neighbours ease down on either side; the swell leans out to the left. Each
+   * letter chases its target a little every frame, which makes the whole
+   * wave glide rather than snap, in and out.
+   */
+  const pointer = useRef<number | null>(null)
+  const scale = useRef<number[]>(AZ_LETTERS.map(() => 1))
+  const raf = useRef(0)
+  const tick = () => {
+    raf.current = 0
+    const el = ref.current
+    if (!el) return
+    const r = el.getBoundingClientRect()
+    const step = r.height / AZ_LETTERS.length
+    let moving = false
+    AZ_LETTERS.forEach((_, k) => {
+      const y = (k + 0.5) * step
+      const d = pointer.current === null ? Infinity : (pointer.current - y) / (step * 2.1)
+      const want = 1 + 0.95 * Math.exp(-d * d)
+      const now = scale.current[k] + (want - scale.current[k]) * 0.22
+      const done = Math.abs(want - now) < 0.002
+      scale.current[k] = done ? want : now
+      if (!done) moving = true
+    })
+    // and, as the Dock does, the swollen letters part to make room: each one
+    // moves away from the swell by half of everything that grew on its far side
+    const grow = scale.current.map((s) => (s - 1) * 12)
+    const total = grow.reduce((a, b) => a + b, 0)
+    let before = 0
+    AZ_LETTERS.forEach((_, k) => {
+      const node = spans.current[k]
+      const s = scale.current[k]
+      const shift = before + grow[k] / 2 - total / 2
+      before += grow[k]
+      if (!node) return
+      node.style.transform = `translate3d(${(-(s - 1) * 12).toFixed(2)}px, ${shift.toFixed(2)}px, 0) scale(${s.toFixed(3)})`
+      node.style.opacity = s > 1.02 ? String(Math.min(1, 0.55 + (s - 1) * 0.7)) : ''
+    })
+    if (moving) raf.current = requestAnimationFrame(tick)
+  }
+  const aim = (clientY: number | null) => {
+    if (still()) return
+    const el = ref.current
+    pointer.current = clientY === null || !el ? null : clientY - el.getBoundingClientRect().top
+    if (!raf.current) raf.current = requestAnimationFrame(tick)
+  }
+  useEffect(() => () => cancelAnimationFrame(raf.current), [])
+
   const at = (clientY: number) => {
     const el = ref.current!
     const r = el.getBoundingClientRect()
     const k = Math.max(0, Math.min(AZ_LETTERS.length - 1, Math.floor(((clientY - r.top) / r.height) * AZ_LETTERS.length)))
-    return { l: AZ_LETTERS[k], y: ((k + 0.5) / AZ_LETTERS.length) * r.height }
+    // the drop rides the pointer itself, held within the strip
+    return { l: AZ_LETTERS[k], y: Math.max(0, Math.min(r.height, clientY - r.top)) }
   }
   const move = (clientY: number, smooth: boolean) => {
     const hit = at(clientY)
@@ -108,6 +171,9 @@ function AZ({ letters, active, onJump }: { letters: Set<string>; active: string;
     last.current = hit.l
     onJump(hit.l, smooth)
     navigator.vibrate?.(4)
+  }
+  const end = () => {
+    setScrub(null)
   }
   return (
     <div
@@ -119,22 +185,34 @@ function AZ({ letters, active, onJump }: { letters: Set<string>; active: string;
         e.preventDefault()
         e.currentTarget.setPointerCapture(e.pointerId)
         last.current = ''
+        aim(e.clientY)
         move(e.clientY, true)
       }}
       onPointerMove={(e) => {
+        aim(e.clientY)
         if (scrub) move(e.clientY, false)
       }}
-      onPointerUp={() => setScrub(null)}
-      onPointerCancel={() => setScrub(null)}
+      onPointerUp={(e) => {
+        end()
+        // a mouse still over the strip keeps its swell; a lifted finger lets it go
+        if (e.pointerType !== 'mouse') aim(null)
+      }}
+      onPointerCancel={() => {
+        end()
+        aim(null)
+      }}
+      onPointerLeave={() => {
+        if (!scrub) aim(null)
+      }}
     >
-      {AZ_LETTERS.map((l) => (
-        <span key={l} data-has={letters.has(l) ? '' : undefined} data-on={(scrub?.l ?? active) === l ? '' : undefined}>
+      {AZ_LETTERS.map((l, k) => (
+        <span key={l} ref={(n) => void (spans.current[k] = n)} data-has={letters.has(l) ? '' : undefined} data-on={(scrub?.l ?? active) === l ? '' : undefined}>
           {l}
         </span>
       ))}
       {scrub && (
-        <b className="rf-az-bubble" key={scrub.l} style={{ top: scrub.y }}>
-          {scrub.l}
+        <b className="rf-az-bubble" style={{ top: scrub.y }}>
+          <span key={scrub.l}>{scrub.l}</span>
         </b>
       )}
     </div>
@@ -163,6 +241,16 @@ export function FilterBar({ cat, s, filter, count, onChange }: { cat: Catalog | 
   useEffect(() => {
     if (into) setTab(null)
   }, [into])
+  // a press anywhere outside the tabs and their panel shuts it
+  const bar = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!tab) return
+    const onDown = (e: PointerEvent) => {
+      if (!bar.current?.contains(e.target as Node)) setTab(null)
+    }
+    document.addEventListener('pointerdown', onDown)
+    return () => document.removeEventListener('pointerdown', onDown)
+  }, [tab])
   useEffect(() => {
     if (!tab) return
     const onKey = (e: KeyboardEvent) => {
@@ -209,15 +297,17 @@ export function FilterBar({ cat, s, filter, count, onChange }: { cat: Catalog | 
   }, [idx])
   const options = useMemo(() => {
     if (!s) return []
-    if (!brands) return g ? optionsOf(s, g) : []
-    const q = find.trim().toLowerCase()
     const on = new Set(lead)
+    // picks first, in the order they were when the tab opened, so nothing
+    // jumps out from under the pointer while picking or unpicking
+    if (!brands) return g ? [...optionsOf(s, g)].sort((a, b) => +on.has(b.value) - +on.has(a.value)).map((o, i) => ({ ...o, i })) : []
+    const q = find.trim().toLowerCase()
     const list = [...s.apps].filter(([n]) => !q || n.toLowerCase().includes(q))
     // folded, the two rows are the most recorded (picks first); opened or
     // searched, every brand in A to Z, under its letter
-    if (all || q) list.sort((a, b) => byName(a[0], b[0]))
+    if (all || q) list.sort((a, b) => +on.has(b[0]) - +on.has(a[0]) || byName(a[0], b[0]))
     else list.sort((a, b) => +on.has(b[0]) - +on.has(a[0]) || b[1] - a[1] || byName(a[0], b[0]))
-    return list.map(([value, count]) => ({ value, count }))
+    return list.map(([value, count], i) => ({ value, count, i }))
   }, [s, g, brands, find, lead, all])
   const lettered = brands && (all || !!find.trim())
   const sel = brands ? filter.apps : g ? selOf(g, filter) : []
@@ -226,9 +316,24 @@ export function FilterBar({ cat, s, filter, count, onChange }: { cat: Catalog | 
   const chips = useRef<HTMLDivElement>(null)
   const [more, setMore] = useState(false)
   // A to Z: which letters have brands, which one the list is showing, and a jump to one
-  const letters = useMemo(() => new Set(options.map((o) => letterOf(o.value))), [options])
+  // the letters that head a run (picks sit under Selected, not their letter)
+  const letters = useMemo(() => new Set(options.filter((o) => !lead.includes(o.value)).map((o) => letterOf(o.value))), [options, lead])
   const [active, setActive] = useState('A')
+  // the slim track past the letters: thumb sized and placed straight from the scroll
+  const thumb = useRef<HTMLElement>(null)
+  const placeThumb = () => {
+    const el = chips.current
+    const t = thumb.current
+    if (!el || !t) return
+    const track = t.parentElement!.clientHeight
+    const h = Math.max(24, (el.clientHeight / el.scrollHeight) * track)
+    const room = el.scrollHeight - el.clientHeight
+    t.style.height = `${h}px`
+    t.style.transform = `translate3d(0, ${room > 0 ? (el.scrollTop / room) * (track - h) : 0}px, 0)`
+  }
+  useLayoutEffect(placeThumb)
   const onLetters = () => {
+    placeThumb()
     const el = chips.current
     if (!el) return
     let at = ''
@@ -341,10 +446,33 @@ export function FilterBar({ cat, s, filter, count, onChange }: { cat: Catalog | 
       return
     }
     setTab(id)
-    if (id === 'brands') setLead(filter.apps)
+    // what's picked leads the list it opens with, ready to unpick
+    const grp = groups.find((x) => x.id === id)
+    setLead(id === 'brands' ? filter.apps : grp ? selOf(grp, filter) : [])
     setFolded(false)
     setAll(false)
     setFind('')
+  }
+
+  const chip = (o: { value: string; count: number; i: number }) => {
+    const icon = brands && cat ? iconUrl(cat, o.value) : null
+    return (
+      <button
+        key={o.value}
+        className="rf-fchip"
+        aria-pressed={sel.includes(o.value)}
+        tabIndex={open ? 0 : -1}
+        style={{ ['--i' as string]: Math.min(o.i, 18) }}
+        onClick={(e) => {
+          pop(e.currentTarget)
+          onChange(brands ? { apps: filter.apps.includes(o.value) ? filter.apps.filter((a) => a !== o.value) : [...filter.apps, o.value] } : toggle(g!, filter, o.value))
+        }}
+      >
+        {icon && <img src={icon} alt="" width="18" height="18" loading="lazy" />}
+        {o.value}
+        <small>{o.count.toLocaleString()}</small>
+      </button>
+    )
   }
 
   const onKey = (e: React.KeyboardEvent) => {
@@ -357,7 +485,7 @@ export function FilterBar({ cat, s, filter, count, onChange }: { cat: Catalog | 
   }
 
   return (
-    <div className="rf-fbar" data-open={open ? '' : undefined}>
+    <div ref={bar} className="rf-fbar" data-open={open ? '' : undefined}>
       <div className="rf-ftabs-row">
         <div ref={row} className="rf-ftabs" role="tablist" aria-label="Filters" key={filter.section} onKeyDown={onKey}>
           <span
@@ -440,37 +568,25 @@ export function FilterBar({ cat, s, filter, count, onChange }: { cat: Catalog | 
             <>
               <div className="rf-fchips-box" data-az={lettered && !find ? '' : undefined}>
               <div ref={chips} className="rf-fchips" data-all={all || find ? '' : undefined} data-dir={dir} key={shown ?? ''} onScroll={lettered ? onLetters : undefined}>
-                {options.map((o, i) => {
-                  const icon = brands && cat ? iconUrl(cat, o.value) : null
-                  const L = letterOf(o.value)
-                  const head = lettered && (i === 0 || letterOf(options[i - 1].value) !== L)
-                  return (
-                    <Fragment key={o.value}>
-                    {head && (
-                      <h4 className="rf-fletter" data-l={L}>
-                        {L}
-                      </h4>
-                    )}
-                    <button
-                      className="rf-fchip"
-                      aria-pressed={sel.includes(o.value)}
-                      tabIndex={open ? 0 : -1}
-                      style={{ ['--i' as string]: Math.min(i, 18) }}
-                      onClick={(e) => {
-                        pop(e.currentTarget)
-                        onChange(brands ? { apps: filter.apps.includes(o.value) ? filter.apps.filter((a) => a !== o.value) : [...filter.apps, o.value] } : toggle(g!, filter, o.value))
-                      }}
-                    >
-                      {icon && <img src={icon} alt="" width="18" height="18" loading="lazy" />}
-                      {o.value}
-                      <small>{o.count.toLocaleString()}</small>
-                    </button>
-                    </Fragment>
-                  )
-                })}
+                {lettered
+                  ? runs(options, new Set(lead)).map(([L, run]) => (
+                      // one group a letter, so its heading pins only while its own run passes
+                      <section key={L} className="rf-fgroup">
+                        <h4 className="rf-fletter" data-l={L}>
+                          {L}
+                        </h4>
+                        {run.map(chip)}
+                      </section>
+                    ))
+                  : options.map(chip)}
                 {brands && options.length === 0 && <span className="rf-fnone">No brand matches “{find}”.</span>}
               </div>
               {lettered && !find && <AZ letters={letters} active={active} onJump={jump} />}
+              {lettered && !find && (
+                <span className="rf-fbar-track" aria-hidden="true">
+                  <i ref={thumb} />
+                </span>
+              )}
               </div>
               {more && !find && (
                 <button className="rf-fmore" tabIndex={open ? 0 : -1} onClick={toggleAll} aria-expanded={all}>

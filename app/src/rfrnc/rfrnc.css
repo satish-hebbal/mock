@@ -898,6 +898,37 @@ a {
 
 /* Brands opened: A to Z, each letter heading its run of chips, pinned while
    that run scrolls past */
+.rf-fgroup {
+  flex-basis: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+/* with the A to Z strip, the list's own scrollbar goes; a slim track at the
+   far edge, past the letters, shows where the list is instead */
+.rf-fchips-box[data-az] .rf-fchips {
+  scrollbar-width: none;
+}
+.rf-fchips-box[data-az] .rf-fchips::-webkit-scrollbar {
+  display: none;
+}
+.rf-fbar-track {
+  position: relative;
+  flex: none;
+  width: 3px;
+  margin: 18px 10px 16px 0;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--rf-ink) 6%, transparent);
+}
+.rf-fbar-track i {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--rf-ink) 32%, transparent);
+  will-change: transform;
+}
 .rf-fletter {
   position: sticky;
   top: 0;
@@ -910,13 +941,15 @@ a {
   color: var(--rf-ink-3);
   background: var(--rf-tabbg);
 }
-.rf-fletter:first-child {
+.rf-fgroup:first-child .rf-fletter {
   margin-top: 0;
 }
 
 /* the strip beside it: tap a letter, or press and drag to scrub */
 .rf-az {
   position: relative;
+  /* above the pinned letter headings, so the bubble is never under them */
+  z-index: 3;
   flex: none;
   width: 24px;
   margin: 18px 8px 16px 2px;
@@ -938,10 +971,10 @@ a {
   height: 14px;
   border-radius: 999px;
   opacity: 0.35;
-  transition:
-    opacity 140ms,
-    color 140ms,
-    transform 260ms var(--rf-spring);
+  /* the swell is drawn every frame from script: no transition on transform */
+  transform-origin: 100% 50%;
+  will-change: transform;
+  transition: color 140ms;
 }
 .rf-az span[data-has] {
   opacity: 0.85;
@@ -952,27 +985,41 @@ a {
 .rf-az span[data-on] {
   opacity: 1;
   color: var(--rf-accent, #a8324c);
-  transform: scale(1.35);
-}
-.rf-az[data-scrub] span[data-on] {
-  transform: scale(1.6) translateX(-4px);
 }
 .rf-az-bubble {
   position: absolute;
-  right: 34px;
+  right: 56px;
   display: grid;
   place-items: center;
-  width: 52px;
-  height: 52px;
-  margin-top: -26px;
-  border-radius: 50%;
+  width: 50px;
+  height: 50px;
+  margin-top: -25px;
+  /* a droplet: round all over but one softened point, turned to face the strip */
+  border-radius: 50% 7px 50% 50%;
+  rotate: 45deg;
   background: var(--rf-accent, #a8324c);
   color: #fff;
   font: 600 24px/1 var(--rf-font);
   box-shadow: 0 10px 30px rgb(0 0 0 / 0.35);
   pointer-events: none;
-  transition: top 90ms var(--rf-glide);
+  /* it follows the finger closely, with just enough lag to feel weighted */
+  transition: top 70ms linear;
   animation: rf-az-pop 260ms var(--rf-spring);
+}
+/* the letter stays upright inside the turned drop */
+.rf-az-bubble > span {
+  rotate: -45deg;
+  /* optically centred: the drop's mass sits away from its point, and a
+     capital set at line-height 1 rides low, so back a touch and up a touch */
+  transform: translate(-3px, -1px);
+  /* each new letter rolls in */
+  animation: rf-az-letter 180ms var(--rf-glide);
+}
+@keyframes rf-az-letter {
+  from {
+    opacity: 0;
+    translate: 0 4px;
+  }
 }
 @keyframes rf-az-in {
   from {

@@ -133,22 +133,135 @@ function Seg<T extends string>({
   onChange: (v: T) => void
 }) {
   const touch = useTouchUI()
+  const [hover, setHover] = useState<number | null>(null)
+  const n = options.length
+  const picked = options.findIndex((o) => o.id === value)
+  /*
+   * One pill for the choice and one for the pointer, each gliding to its
+   * option rather than blinking on and off, the way a macOS menu tracks you.
+   * Positions are computed from the 2px padding and 2px gap of the track.
+   */
+  const at = (i: number) => ({
+    left: `calc(2px + ${i} * ((100% - 4px + 2px) / ${n}))`,
+    width: `calc((100% - 4px - ${n - 1} * 2px) / ${n})`,
+  })
   return (
     <div
-      className="grid gap-0.5 rounded-sm bg-(--field) p-0.5"
-      style={{ gridTemplateColumns: `repeat(${options.length}, 1fr)` }}
+      className="seg-track relative grid gap-0.5 rounded-md bg-(--field) p-0.5"
+      style={{ gridTemplateColumns: `repeat(${n}, 1fr)` }}
+      onPointerLeave={() => setHover(null)}
     >
-      {options.map((o) => (
+      <span
+        aria-hidden
+        className="seg-ghost"
+        style={{ ...at(hover ?? picked), opacity: hover !== null && hover !== picked ? 1 : 0 }}
+      />
+      {picked >= 0 && <span aria-hidden className="seg-thumb" style={at(picked)} />}
+      {options.map((o, i) => (
         <button
           key={o.id}
           onClick={() => onChange(o.id)}
-          className={`${touch ? 'h-10 t-body-sm' : 'h-6 t-caption'} truncate rounded-xs px-1 transition-colors ${
-            value === o.id ? 'bg-(--sel) text-(--tx)' : 'text-(--tx2) hover:text-(--tx)'
+          onPointerEnter={() => setHover(i)}
+          aria-pressed={value === o.id}
+          className={`relative z-10 ${touch ? 'h-10 t-body-sm' : 'h-6 t-caption'} truncate rounded-sm px-1 transition-colors duration-150 ${
+            value === o.id ? 'text-(--tx)' : 'text-(--tx2) hover:text-(--tx)'
           }`}
         >
           {o.label}
         </button>
       ))}
+    </div>
+  )
+}
+
+/*
+ * A whole setup in one click. "Night desk" is the dark board the canvas was
+ * tuned on: near-black sheet, no grid, area eraser, tray on the bottom edge.
+ */
+type Preset = {
+  id: string
+  label: string
+  background: string
+  grid: GridStyle
+  eraserMode: 'area' | 'object'
+  placement: 'bottom' | 'left'
+  depth: 'flat' | 'soft' | 'regular' | 'strong'
+  inkMode: 'auto' | 'shared' | 'per-tool'
+  gauge: boolean
+}
+const PRESETS: Preset[] = [
+  {
+    id: 'night',
+    label: 'Night desk',
+    background: '#141414',
+    grid: 'off',
+    eraserMode: 'area',
+    placement: 'bottom',
+    depth: 'regular',
+    inkMode: 'auto',
+    gauge: false,
+  },
+  {
+    id: 'paper',
+    label: 'Day paper',
+    background: '#ffffff',
+    grid: 'off',
+    eraserMode: 'area',
+    placement: 'bottom',
+    depth: 'regular',
+    inkMode: 'auto',
+    gauge: false,
+  },
+]
+
+function Presets() {
+  const touch = useTouchUI()
+  const background = useDraw((s) => s.doc.background)
+  const grid = useDraw((s) => s.doc.grid)
+  const eraserMode = useDraw((s) => s.eraserMode)
+  const tray = useDraw((s) => s.tray)
+  const inkMode = useDraw((s) => s.inkMode)
+  const gauge = useDraw((s) => s.trayGauge)
+  const apply = (p: Preset) => {
+    const st = useDraw.getState()
+    st.setBackground(p.background)
+    st.setGrid(p.grid)
+    st.setEraserMode(p.eraserMode)
+    st.setTray({ placement: touch ? tray.placement : p.placement, depth: p.depth, offset: null })
+    st.setInkMode(p.inkMode)
+    st.setTrayGauge(p.gauge)
+  }
+  const isOn = (p: Preset) =>
+    background.toLowerCase() === p.background &&
+    grid === p.grid &&
+    eraserMode === p.eraserMode &&
+    (touch || tray.placement === p.placement) &&
+    tray.depth === p.depth &&
+    inkMode === p.inkMode &&
+    gauge === p.gauge
+  return (
+    <div className="flex gap-1">
+      {PRESETS.map((p) => {
+        const on = isOn(p)
+        return (
+          <button
+            key={p.id}
+            onClick={() => apply(p)}
+            aria-pressed={on}
+            className={`menu-item flex ${touch ? 'h-10' : 'h-7'} flex-1 items-center gap-1.5 rounded-md px-2 t-caption ${
+              on ? 'is-on' : ''
+            }`}
+          >
+            <span
+              aria-hidden
+              className="h-3 w-3 shrink-0 rounded-full border border-(--line)"
+              style={{ background: p.background }}
+            />
+            <span className="truncate">{p.label}</span>
+            {on && <Check size={12} className="ml-auto shrink-0" />}
+          </button>
+        )
+      })}
     </div>
   )
 }
@@ -175,6 +288,10 @@ export function CanvasSettings({ onClear }: { onClear?: () => void }) {
 
   return (
     <>
+      <Row label="Preset">
+        <Presets />
+      </Row>
+
       <Row label="Paper">
         <Sheets swatches={PAPER_SWATCHES} current={background} />
       </Row>
@@ -291,8 +408,8 @@ export function CanvasSettings({ onClear }: { onClear?: () => void }) {
           onClick={() => st().setTrayGauge(!gauge)}
           aria-pressed={gauge}
           title="Print the current size on each barrel"
-          className={`flex ${touch ? 'h-10' : 'h-7'} flex-1 items-center justify-center gap-1 rounded-sm t-caption transition-colors ${
-            gauge ? 'bg-(--sel) text-(--tx)' : 'bg-(--field) text-(--tx2) hover:text-(--tx)'
+          className={`menu-item flex ${touch ? 'h-10' : 'h-7'} flex-1 items-center justify-center gap-1 rounded-md bg-(--field) t-caption ${
+            gauge ? 'is-on' : ''
           }`}
         >
           {gauge && <Check size={12} />}
@@ -301,7 +418,7 @@ export function CanvasSettings({ onClear }: { onClear?: () => void }) {
         <button
           onClick={() => st().setTray({ offset: null })}
           title="Put the tray back on its edge"
-          className={`${touch ? 'h-10' : 'h-7'} flex-1 rounded-sm bg-(--field) t-caption text-(--tx2) transition-colors hover:text-(--tx)`}
+          className={`menu-item ${touch ? 'h-10' : 'h-7'} flex-1 rounded-md bg-(--field) t-caption`}
         >
           Re-seat
         </button>
@@ -314,7 +431,7 @@ export function CanvasSettings({ onClear }: { onClear?: () => void }) {
           onClear?.()
           st().clear()
         }}
-        className={`flex ${touch ? 'h-11' : 'h-7'} w-full items-center gap-2 rounded-sm px-2 t-caption text-(--tx2) transition-colors hover:bg-(--panel3) hover:text-(--danger)`}
+        className={`menu-item is-danger flex ${touch ? 'h-11' : 'h-7'} w-full items-center gap-2 rounded-md px-2 t-caption`}
       >
         <Trash2 size={13} />
         Reset the canvas
@@ -355,7 +472,7 @@ function MoreMenu({ depth }: { depth: number }) {
 
       {open && (
         <div
-          className="absolute z-50 w-60 rounded-lg border border-(--line) bg-(--raised) p-3 shadow-xl"
+          className="menu-glass absolute z-50 w-60 rounded-xl p-3"
           style={{ top: depth - NOTCH_PAD + 8, right: -NOTCH_PAD }}
         >
           <CanvasSettings onClear={() => setOpen(false)} />

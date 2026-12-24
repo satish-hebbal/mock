@@ -47,6 +47,19 @@ import {
 } from './types'
 
 const DOC_KEY = 'draw-current'
+/*
+ * The board as it stood just before the last reset, kept on disk so a reload
+ * straight after a mistaken reset can still bring it back. Undo history lives
+ * in memory and dies with the tab; this is the one step that outlives it.
+ */
+const CLEARED_KEY = 'draw-cleared'
+/** How long after a reset a reload still offers the old board back. */
+const CLEARED_TTL = 30 * 60 * 1000
+type ClearedSnapshot = { at: number; doc: DrawDoc } | null
+/** The reset toast on screen, so a second reset replaces it rather than stacking. */
+let clearToast: number | undefined
+/** hydrate can run twice (StrictMode, a remount); the offer is made once per page load */
+let restoreOffered = false
 const uid = () => crypto.randomUUID()
 const seed = () => Math.floor(Math.random() * 2 ** 31) || 1
 
@@ -155,6 +168,8 @@ interface DrawState {
   pasteElements: (els: DrawElement[], at?: { x: number; y: number }) => void
   reorder: (dir: 'front' | 'forward' | 'backward' | 'back') => void
   clear: () => void
+  /** Bring back the board from before a reset; `after` is the doc the reset left. */
+  restoreCleared: (before: DrawDoc, after?: DrawDoc) => void
 
   // tools & style
   setTool: (t: DrawTool) => void
@@ -459,13 +474,49 @@ export const useDraw = create<DrawState>()(
     },
 
     clear: () => {
+      get().endTextEdit()
+      const before = get().doc
+      // nothing to lose: no history entry, no toast, and the last reset's Undo stays put
+      if (before.elements.length === 0) return
       get().commit()
       set((s) => {
         s.doc.elements = []
         s.selectedIds = []
       })
       persist(get().doc)
-      ui.toast('Canvas cleared', 'info')
+      void saveJSON(CLEARED_KEY, { at: Date.now(), doc: before } satisfies ClearedSnapshot)
+      const after = get().doc
+      const n = before.elements.length
+      if (clearToast !== undefined) ui.dismiss(clearToast)
+      clearToast = ui.show(`Canvas reset · ${n} ${n === 1 ? 'item' : 'items'} removed`, 'warn', {
+        action: { label: 'Undo', run: () => get().restoreCleared(before, after) },
+      })
+    },
+
+    restoreCleared: (before, after) => {
+      clearToast = undefined
+      if (after && get().doc === after) {
+        // untouched since the reset: a plain undo, so redo keeps working too
+        get().undo()
+      } else {
+        /*
+         * Things were drawn after the reset. Popping history now would undo
+         * the wrong step, so put the old board back underneath the new work
+         * as one fresh, undoable change.
+         */
+        const here = new Set(get().doc.elements.map((e) => e.id))
+        // already back (Ctrl+Z got there first): nothing to add, nothing to say
+        if (before.elements.every((e) => here.has(e.id))) return void saveJSON(CLEARED_KEY, null)
+        get().commit()
+        set((s) => {
+          s.doc.elements = [...before.elements.filter((e) => !here.has(e.id)), ...s.doc.elements]
+          s.doc.background = before.background
+          s.doc.grid = before.grid
+        })
+        persist(get().doc)
+      }
+      void saveJSON(CLEARED_KEY, null)
+      ui.toast('Canvas restored', 'success')
     },
 
     setTool: (t) => {
@@ -820,6 +871,32 @@ export const useDraw = create<DrawState>()(
         /* start on a blank sheet rather than refusing to open */
       }
       set((s) => void (s.hydrated = true))
+      try {
+        if (restoreOffered) return
+        restoreOffered = true
+        const snap = await loadJSON<ClearedSnapshot>(CLEARED_KEY)
+        const fresh = snap && Date.now() - snap.at < CLEARED_TTL && snap.doc.elements.length > 0
+        if (!snap) return
+        if (!fresh || get().doc.elements.length > 0) {
+          // too old, or the board has moved on: the offer would only confuse
+          void saveJSON(CLEARED_KEY, null)
+          return
+        }
+        const images: Record<string, string> = {}
+        for (const el of snap.doc.elements) {
+          if (el.kind !== 'image' || get().images[el.assetId]) continue
+          const blob = await loadAsset(el.assetId)
+          if (blob) images[el.assetId] = URL.createObjectURL(blob)
+        }
+        set((s) => void Object.assign(s.images, images))
+        const n = snap.doc.elements.length
+        clearToast = ui.show(`Canvas was reset · ${n} ${n === 1 ? 'item' : 'items'} can come back`, 'warn', {
+          action: { label: 'Restore', run: () => get().restoreCleared(snap.doc) },
+          duration: 10000,
+        })
+      } catch {
+        /* an unreadable snapshot just means no offer */
+      }
     },
   })),
 )

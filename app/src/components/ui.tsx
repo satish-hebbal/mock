@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { AlertTriangle, CheckCircle2, CircleMinus, Info } from 'lucide-react'
-import { closeRequest, useUI, type Request, type ToastKind } from '../lib/ui'
+import { closeRequest, ui, useUI, type Request, type ToastKind } from '../lib/ui'
 import { Scrim } from './Overlay'
 
 function RequestDialog({ request }: { request: Request }) {
@@ -110,6 +110,7 @@ const TOAST_ICON: Record<ToastKind, typeof Info> = {
   info: Info,
   error: AlertTriangle,
   success: CheckCircle2,
+  warn: AlertTriangle,
 }
 
 /** Mount once, near the app root. */
@@ -131,7 +132,9 @@ export function UILayer() {
               className={`toast-item pointer-events-auto flex max-w-sm items-start gap-2 rounded-lg border px-3 py-2 t-body-sm ${
                 t.kind === 'error'
                   ? 'border-(--danger) bg-(--raised) text-(--danger)'
-                  : 'border-(--line) bg-(--raised) text-(--tx2)'
+                  : t.kind === 'warn'
+                    ? 'toast-warn bg-(--raised) text-(--tx)'
+                    : 'border-(--line) bg-(--raised) text-(--tx2)'
               }`}
             >
               {/*
@@ -148,9 +151,27 @@ export function UILayer() {
                 drifting to the middle of the block.
               */}
               <span className="flex h-[1lh] shrink-0 items-center">
-                <Icon size={14} className={t.kind === 'success' ? 'text-(--success)' : ''} />
+                <Icon
+                  size={14}
+                  className={
+                    t.kind === 'success' ? 'text-(--success)' : t.kind === 'warn' ? 'toast-warn-icon' : ''
+                  }
+                />
               </span>
               <span>{t.message}</span>
+              {t.action && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const run = t.action!.run
+                    ui.dismiss(t.id)
+                    run()
+                  }}
+                  className="toast-action -my-0.5 ml-2 shrink-0 rounded-md px-2 py-0.5 t-body-sm font-medium"
+                >
+                  {t.action.label}
+                </button>
+              )}
             </div>
           )
         })}

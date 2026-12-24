@@ -7,7 +7,12 @@ import { create } from 'zustand'
  * <UILayer /> render the result.
  */
 
-export type ToastKind = 'info' | 'error' | 'success'
+export type ToastKind = 'info' | 'error' | 'success' | 'warn'
+
+export interface ToastAction {
+  label: string
+  run: () => void
+}
 
 export interface PromptRequest {
   kind: 'prompt'
@@ -44,6 +49,8 @@ export interface Toast {
    * Two-stage removal lets the exit be seen, and it costs one boolean.
    */
   leaving?: boolean
+  /** One button on the toast, e.g. Undo. Pressing it runs and dismisses. */
+  action?: ToastAction
 }
 
 interface UIState {
@@ -77,25 +84,37 @@ export const ui = {
       useUI.setState({ request: { kind: 'confirm', ...opts, resolve } })
     })
   },
-  toast(message: string, kind: ToastKind = 'info') {
+  toast(
+    message: string,
+    kind: ToastKind = 'info',
+    opts: { action?: ToastAction; duration?: number } = {},
+  ): void {
+    ui.show(message, kind, opts)
+  },
+  /** Same as `toast`, but hands back the id so the caller can dismiss it early. */
+  show(message: string, kind: ToastKind = 'info', opts: { action?: ToastAction; duration?: number } = {}): number {
     const id = ++toastId
-    useUI.setState((s) => ({ toasts: [...s.toasts, { id, message, kind }] }))
+    useUI.setState((s) => ({ toasts: [...s.toasts, { id, message, kind, action: opts.action }] }))
     /*
      * The dwell is measured to the *start* of the exit, not to the removal, so
      * an error still gets its full six seconds of being readable and the
-     * animation is not taken out of that budget.
+     * animation is not taken out of that budget. A toast with a button stays
+     * longer: it is asking for a decision, not just reporting.
      */
+    const dwell = opts.duration ?? (kind === 'error' ? 6000 : opts.action ? 8000 : 3500)
+    setTimeout(() => ui.dismiss(id), dwell)
+    return id
+  },
+  /** Start a toast's exit now. Safe to call on one that is already gone. */
+  dismiss(id: number) {
+    const t = useUI.getState().toasts.find((x) => x.id === id)
+    if (!t || t.leaving) return
+    useUI.setState((s) => ({
+      toasts: s.toasts.map((x) => (x.id === id ? { ...x, leaving: true } : x)),
+    }))
     setTimeout(
-      () => {
-        useUI.setState((s) => ({
-          toasts: s.toasts.map((t) => (t.id === id ? { ...t, leaving: true } : t)),
-        }))
-        setTimeout(
-          () => useUI.setState((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) })),
-          TOAST_EXIT_MS,
-        )
-      },
-      kind === 'error' ? 6000 : 3500,
+      () => useUI.setState((s) => ({ toasts: s.toasts.filter((x) => x.id !== id) })),
+      TOAST_EXIT_MS,
     )
   },
   error(message: string) {

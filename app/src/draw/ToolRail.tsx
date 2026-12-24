@@ -22,16 +22,22 @@ import { SegmentThumb } from '../components/controls'
 import { useTouchUI } from '../lib/touch'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import {
-  Check,
   Download,
   EllipsisVertical,
   Frame,
   Hand,
+  Link2,
   Lock,
   LockOpen,
+  Magnet,
   Minus,
   Plus,
   Redo2,
+  Ruler,
+  Shapes,
+  Unlink2,
+  WandSparkles,
+  Eraser as EraserIcon,
   Trash2,
   Undo2,
 } from 'lucide-react'
@@ -124,16 +130,100 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
   )
 }
 
+/*
+ * Little pictures of what each choice does, drawn in currentColor so they take
+ * the row's own selected / hover tones. A 20px sheet with the effect on it says
+ * "dots" or "checker" faster than the word does.
+ */
+const Sheet = ({ children, dashed }: { children?: ReactNode; dashed?: boolean }) => (
+  <svg width="20" height="16" viewBox="0 0 20 16" fill="none" aria-hidden>
+    <rect
+      x="0.75"
+      y="0.75"
+      width="18.5"
+      height="14.5"
+      rx="2.5"
+      stroke="currentColor"
+      strokeWidth="1.25"
+      strokeDasharray={dashed ? '2 2' : undefined}
+      opacity={dashed ? 0.9 : 0.75}
+    />
+    {children}
+  </svg>
+)
+const PV = {
+  solid: (
+    <Sheet>
+      <rect x="2.5" y="2.5" width="15" height="11" rx="1.25" fill="currentColor" opacity="0.55" />
+    </Sheet>
+  ),
+  none: <Sheet dashed />,
+  checker: (
+    <Sheet>
+      {[0, 1, 2, 3, 4].flatMap((c) =>
+        [0, 1, 2].map((r) =>
+          (c + r) % 2 === 0 ? (
+            <rect key={`${c}${r}`} x={2.5 + c * 3} y={2.5 + r * 3.67} width="3" height="3.67" fill="currentColor" opacity="0.55" />
+          ) : null,
+        ),
+      )}
+    </Sheet>
+  ),
+  gridOff: <Sheet />,
+  lines: (
+    <Sheet>
+      <path d="M7 1.5v13M13 1.5v13M1.5 5.5h17M1.5 10.5h17" stroke="currentColor" strokeWidth="1" opacity="0.6" />
+    </Sheet>
+  ),
+  dots: (
+    <Sheet>
+      {[5, 10, 15].flatMap((x) =>
+        [5, 11].map((y) => <circle key={`${x}${y}`} cx={x} cy={y} r="1.1" fill="currentColor" />),
+      )}
+    </Sheet>
+  ),
+  bottom: (
+    <Sheet>
+      <rect x="5" y="10.5" width="10" height="2.5" rx="1.25" fill="currentColor" />
+    </Sheet>
+  ),
+  left: (
+    <Sheet>
+      <rect x="3" y="3.5" width="2.5" height="9" rx="1.25" fill="currentColor" />
+    </Sheet>
+  ),
+}
+/* the tray's depth, shown as a pill casting more and more shadow */
+const DepthPV = ({ level }: { level: number }) => (
+  <svg width="22" height="16" viewBox="0 0 22 16" fill="none" aria-hidden>
+    {level > 0 && (
+      <rect
+        x={4 - level * 0.4}
+        y={6 + level * 1.1}
+        width={14 + level * 0.8}
+        height="6"
+        rx="3"
+        fill="currentColor"
+        opacity={0.14 + level * 0.14}
+        style={{ filter: `blur(${0.6 + level * 0.5}px)` }}
+      />
+    )}
+    <rect x="3.5" y="4.5" width="15" height="6" rx="3" stroke="currentColor" strokeWidth="1.25" fill="var(--raised)" />
+  </svg>
+)
+
 function Seg<T extends string>({
   value,
   options,
   onChange,
 }: {
   value: T
-  options: { id: T; label: string }[]
+  /** an `icon` shows instead of the label, which becomes its tooltip */
+  options: { id: T; label: string; icon?: ReactNode }[]
   onChange: (v: T) => void
 }) {
   const touch = useTouchUI()
+  const iconic = options.some((o) => o.icon)
   const [hover, setHover] = useState<number | null>(null)
   const n = options.length
   const picked = options.findIndex((o) => o.id === value)
@@ -165,11 +255,15 @@ function Seg<T extends string>({
           onClick={() => onChange(o.id)}
           onPointerEnter={() => setHover(i)}
           aria-pressed={value === o.id}
-          className={`relative z-10 ${touch ? 'h-10 t-body-sm' : 'h-6 t-caption'} truncate rounded-xs px-1 transition-colors ${
-            value === o.id ? 'text-(--tx)' : 'text-(--tx2) hover:text-(--tx)'
+          aria-label={o.label}
+          title={o.label}
+          className={`relative z-10 flex items-center justify-center ${
+            touch ? 'h-10 t-body-sm' : iconic ? 'h-8' : 'h-6 t-caption'
+          } truncate rounded-xs px-1 transition-colors ${
+            value === o.id ? 'text-(--tx)' : 'text-(--tx3) hover:text-(--tx)'
           }`}
         >
-          {o.label}
+          {o.icon ?? o.label}
         </button>
       ))}
     </div>
@@ -328,9 +422,9 @@ export function CanvasSettings({ onClear }: { onClear?: () => void }) {
           /* back to the sheet you were on, not to white */
           onChange={(v) => st().setBackground(v === 'solid' ? st().lastSheet : v)}
           options={[
-            { id: 'solid', label: 'Solid' },
-            { id: 'transparent', label: 'None' },
-            { id: 'checker', label: 'Checker' },
+            { id: 'solid', label: 'Solid sheet', icon: PV.solid },
+            { id: 'transparent', label: 'No sheet (transparent)', icon: PV.none },
+            { id: 'checker', label: 'Checkerboard', icon: PV.checker },
           ]}
         />
       </Row>
@@ -341,9 +435,9 @@ export function CanvasSettings({ onClear }: { onClear?: () => void }) {
           value={grid}
           onChange={(v: GridStyle) => st().setGrid(v)}
           options={[
-            { id: 'off' as const, label: 'Off' },
-            { id: 'lines' as const, label: 'Lines' },
-            { id: 'dots' as const, label: 'Dots' },
+            { id: 'off' as const, label: 'No grid', icon: PV.gridOff },
+            { id: 'lines' as const, label: 'Ruled lines', icon: PV.lines },
+            { id: 'dots' as const, label: 'Dot grid', icon: PV.dots },
           ]}
         />
       </Row>
@@ -355,8 +449,8 @@ export function CanvasSettings({ onClear }: { onClear?: () => void }) {
           value={eraserMode}
           onChange={(v) => st().setEraserMode(v)}
           options={[
-            { id: 'area' as const, label: 'Area' },
-            { id: 'object' as const, label: 'Objects' },
+            { id: 'area' as const, label: 'Erase an area (rubs out pixels)', icon: <EraserIcon size={16} strokeWidth={1.75} /> },
+            { id: 'object' as const, label: 'Erase whole objects', icon: <Shapes size={16} strokeWidth={1.75} /> },
           ]}
         />
       </Row>
@@ -368,8 +462,8 @@ export function CanvasSettings({ onClear }: { onClear?: () => void }) {
             value={tray.placement}
             onChange={(v) => st().setTray({ placement: v, offset: null })}
             options={[
-              { id: 'bottom' as const, label: 'Bottom' },
-              { id: 'left' as const, label: 'Left' },
+              { id: 'bottom' as const, label: 'Tray on the bottom edge', icon: PV.bottom },
+              { id: 'left' as const, label: 'Tray on the left edge', icon: PV.left },
             ]}
           />
         </Row>
@@ -380,10 +474,10 @@ export function CanvasSettings({ onClear }: { onClear?: () => void }) {
           value={tray.depth}
           onChange={(v) => st().setTray({ depth: v })}
           options={[
-            { id: 'flat' as const, label: 'Flat' },
-            { id: 'soft' as const, label: 'Soft' },
-            { id: 'regular' as const, label: 'Reg' },
-            { id: 'strong' as const, label: 'Strong' },
+            { id: 'flat' as const, label: 'Flat', icon: <DepthPV level={0} /> },
+            { id: 'soft' as const, label: 'Soft shadow', icon: <DepthPV level={1} /> },
+            { id: 'regular' as const, label: 'Regular shadow', icon: <DepthPV level={2} /> },
+            { id: 'strong' as const, label: 'Strong shadow', icon: <DepthPV level={4} /> },
           ]}
         />
       </Row>
@@ -397,9 +491,9 @@ export function CanvasSettings({ onClear }: { onClear?: () => void }) {
           value={inkMode}
           onChange={(v) => st().setInkMode(v)}
           options={[
-            { id: 'auto' as const, label: 'Auto' },
-            { id: 'shared' as const, label: 'All' },
-            { id: 'per-tool' as const, label: 'Each' },
+            { id: 'auto' as const, label: 'Auto: pens share a colour, the highlighter keeps its own', icon: <WandSparkles size={16} strokeWidth={1.75} /> },
+            { id: 'shared' as const, label: 'All tools share one colour', icon: <Link2 size={16} strokeWidth={1.75} /> },
+            { id: 'per-tool' as const, label: 'Each tool keeps its own colour', icon: <Unlink2 size={16} strokeWidth={1.75} /> },
           ]}
         />
       </Row>
@@ -409,18 +503,19 @@ export function CanvasSettings({ onClear }: { onClear?: () => void }) {
           onClick={() => st().setTrayGauge(!gauge)}
           aria-pressed={gauge}
           title="Print the current size on each barrel"
-          className={`flex ${touch ? 'h-10' : 'h-7'} flex-1 items-center justify-center gap-1 rounded-sm t-caption transition-colors ${
+          className={`flex ${touch ? 'h-10' : 'h-7'} flex-1 items-center justify-center gap-1.5 rounded-sm t-caption transition-colors ${
             gauge ? 'bg-(--sel) text-(--tx)' : 'bg-(--field) text-(--tx2) hover:bg-(--field-h) hover:text-(--tx)'
           }`}
         >
-          {gauge && <Check size={12} />}
+          <Ruler size={14} strokeWidth={1.75} />
           Gauge
         </button>
         <button
           onClick={() => st().setTray({ offset: null })}
           title="Put the tray back on its edge"
-          className={`${touch ? 'h-10' : 'h-7'} flex-1 rounded-sm bg-(--field) t-caption text-(--tx2) transition-colors hover:bg-(--field-h) hover:text-(--tx)`}
+          className={`flex ${touch ? 'h-10' : 'h-7'} flex-1 items-center justify-center gap-1.5 rounded-sm bg-(--field) t-caption text-(--tx2) transition-colors hover:bg-(--field-h) hover:text-(--tx)`}
         >
+          <Magnet size={14} strokeWidth={1.75} />
           Re-seat
         </button>
       </div>

@@ -18,6 +18,7 @@
  * whether you can change tools without looking.
  */
 
+import { SegmentThumb } from '../components/controls'
 import { useTouchUI } from '../lib/touch'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import {
@@ -136,34 +137,35 @@ function Seg<T extends string>({
   const [hover, setHover] = useState<number | null>(null)
   const n = options.length
   const picked = options.findIndex((o) => o.id === value)
+  const ghost = hover !== null && hover !== picked
   /*
-   * One pill for the choice and one for the pointer, each gliding to its
-   * option rather than blinking on and off, the way a macOS menu tracks you.
-   * Positions are computed from the 2px padding and 2px gap of the track.
+   * The app's own sliding pill for the choice, plus a fainter one that glides
+   * after the pointer: same size, same step maths, same easing, so the hover
+   * reads as part of the control rather than a second effect laid over it.
    */
-  const at = (i: number) => ({
-    left: `calc(2px + ${i} * ((100% - 4px + 2px) / ${n}))`,
-    width: `calc((100% - 4px - ${n - 1} * 2px) / ${n})`,
-  })
   return (
     <div
-      className="seg-track relative grid gap-0.5 rounded-md bg-(--field) p-0.5"
+      className="relative grid gap-0.5 rounded-sm bg-(--field) p-0.5"
       style={{ gridTemplateColumns: `repeat(${n}, 1fr)` }}
       onPointerLeave={() => setHover(null)}
     >
       <span
         aria-hidden
-        className="seg-ghost"
-        style={{ ...at(hover ?? picked), opacity: hover !== null && hover !== picked ? 1 : 0 }}
+        className="pointer-events-none absolute top-0.5 bottom-0.5 left-0.5 rounded-xs bg-(--panel3) transition-[transform,opacity] duration-200 ease-out motion-reduce:transition-none"
+        style={{
+          width: `calc((100% - ${4 + 2 * (n - 1)}px) / ${n})`,
+          transform: `translateX(calc(${hover ?? Math.max(picked, 0)} * (100% + 2px)))`,
+          opacity: ghost ? 1 : 0,
+        }}
       />
-      {picked >= 0 && <span aria-hidden className="seg-thumb" style={at(picked)} />}
+      <SegmentThumb count={n} index={picked} />
       {options.map((o, i) => (
         <button
           key={o.id}
           onClick={() => onChange(o.id)}
           onPointerEnter={() => setHover(i)}
           aria-pressed={value === o.id}
-          className={`relative z-10 ${touch ? 'h-10 t-body-sm' : 'h-6 t-caption'} truncate rounded-sm px-1 transition-colors duration-150 ${
+          className={`relative z-10 ${touch ? 'h-10 t-body-sm' : 'h-6 t-caption'} truncate rounded-xs px-1 transition-colors ${
             value === o.id ? 'text-(--tx)' : 'text-(--tx2) hover:text-(--tx)'
           }`}
         >
@@ -240,7 +242,7 @@ function Presets() {
     inkMode === p.inkMode &&
     gauge === p.gauge
   return (
-    <div className="flex gap-1">
+    <div className="grid grid-cols-2 gap-1.5">
       {PRESETS.map((p) => {
         const on = isOn(p)
         return (
@@ -248,17 +250,16 @@ function Presets() {
             key={p.id}
             onClick={() => apply(p)}
             aria-pressed={on}
-            className={`menu-item flex ${touch ? 'h-10' : 'h-7'} flex-1 items-center gap-1.5 rounded-md px-2 t-caption ${
-              on ? 'is-on' : ''
-            }`}
+            className={`sg-option t-caption ${on ? 'is-picked text-(--tx)' : 'text-(--tx2) hover:text-(--tx)'}`}
           >
-            <span
-              aria-hidden
-              className="h-3 w-3 shrink-0 rounded-full border border-(--line)"
-              style={{ background: p.background }}
-            />
+            <span className="sg-option-art">
+              <span
+                aria-hidden
+                className="h-5 w-8 rounded-xs border border-(--line)"
+                style={{ background: p.background }}
+              />
+            </span>
             <span className="truncate">{p.label}</span>
-            {on && <Check size={12} className="ml-auto shrink-0" />}
           </button>
         )
       })}
@@ -408,8 +409,8 @@ export function CanvasSettings({ onClear }: { onClear?: () => void }) {
           onClick={() => st().setTrayGauge(!gauge)}
           aria-pressed={gauge}
           title="Print the current size on each barrel"
-          className={`menu-item flex ${touch ? 'h-10' : 'h-7'} flex-1 items-center justify-center gap-1 rounded-md bg-(--field) t-caption ${
-            gauge ? 'is-on' : ''
+          className={`flex ${touch ? 'h-10' : 'h-7'} flex-1 items-center justify-center gap-1 rounded-sm t-caption transition-colors ${
+            gauge ? 'bg-(--sel) text-(--tx)' : 'bg-(--field) text-(--tx2) hover:bg-(--field-h) hover:text-(--tx)'
           }`}
         >
           {gauge && <Check size={12} />}
@@ -418,7 +419,7 @@ export function CanvasSettings({ onClear }: { onClear?: () => void }) {
         <button
           onClick={() => st().setTray({ offset: null })}
           title="Put the tray back on its edge"
-          className={`menu-item ${touch ? 'h-10' : 'h-7'} flex-1 rounded-md bg-(--field) t-caption`}
+          className={`${touch ? 'h-10' : 'h-7'} flex-1 rounded-sm bg-(--field) t-caption text-(--tx2) transition-colors hover:bg-(--field-h) hover:text-(--tx)`}
         >
           Re-seat
         </button>
@@ -431,7 +432,7 @@ export function CanvasSettings({ onClear }: { onClear?: () => void }) {
           onClear?.()
           st().clear()
         }}
-        className={`menu-item is-danger flex ${touch ? 'h-11' : 'h-7'} w-full items-center gap-2 rounded-md px-2 t-caption`}
+        className={`flex ${touch ? 'h-11' : 'h-7'} w-full items-center gap-2 rounded-sm px-2 t-caption text-(--tx2) transition-colors hover:bg-(--panel3) hover:text-(--danger)`}
       >
         <Trash2 size={13} />
         Reset the canvas
@@ -472,7 +473,7 @@ function MoreMenu({ depth }: { depth: number }) {
 
       {open && (
         <div
-          className="menu-glass absolute z-50 w-60 rounded-xl p-3"
+          className="absolute z-50 w-60 rounded-lg border border-(--line) bg-(--raised) p-3 shadow-xl"
           style={{ top: depth - NOTCH_PAD + 8, right: -NOTCH_PAD }}
         >
           <CanvasSettings onClear={() => setOpen(false)} />

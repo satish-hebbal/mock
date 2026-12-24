@@ -132,9 +132,7 @@ export function UILayer() {
               className={`toast-item pointer-events-auto flex max-w-sm items-start gap-2 rounded-lg border px-3 py-2 t-body-sm ${
                 t.kind === 'error'
                   ? 'border-(--danger) bg-(--raised) text-(--danger)'
-                  : t.kind === 'warn'
-                    ? 'toast-warn bg-(--raised) text-(--tx)'
-                    : 'border-(--line) bg-(--raised) text-(--tx2)'
+                  : 'border-(--line) bg-(--raised) text-(--tx2)'
               }`}
             >
               {/*
@@ -154,7 +152,7 @@ export function UILayer() {
                 <Icon
                   size={14}
                   className={
-                    t.kind === 'success' ? 'text-(--success)' : t.kind === 'warn' ? 'toast-warn-icon' : ''
+                    t.kind === 'success' ? 'text-(--success)' : ''
                   }
                 />
               </span>

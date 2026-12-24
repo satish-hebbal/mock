@@ -425,6 +425,33 @@ function NoteControls({
   )
 }
 
+/*
+ * The Dock's magnification, applied to the pens: each one rises by how close
+ * the pointer is to it, on a cosine falloff, so the pen under the cursor comes
+ * furthest out and its neighbours follow it like a wave. Written straight onto
+ * a CSS variable per pen, because re-rendering React sixty times a second to
+ * move a few pixels would cost more than the effect is worth.
+ */
+const MAG_REACH = 96
+const REDUCED = window.matchMedia('(prefers-reduced-motion: reduce)')
+function magnify(e: React.PointerEvent<HTMLDivElement>) {
+  if (e.pointerType !== 'mouse' || e.buttons || REDUCED.matches) return
+  const row = e.currentTarget
+  const vertical = row.closest('.dw-bar')?.hasAttribute('data-vertical') ?? false
+  row.dataset.magnify = ''
+  for (const el of row.children as HTMLCollectionOf<HTMLElement>) {
+    const r = el.getBoundingClientRect()
+    const d = vertical ? e.clientY - (r.top + r.height / 2) : e.clientX - (r.left + r.width / 2)
+    const t = Math.min(1, Math.abs(d) / MAG_REACH)
+    el.style.setProperty('--mag', ((Math.cos(t * Math.PI) + 1) / 2).toFixed(3))
+  }
+}
+function unmagnify(e: React.PointerEvent<HTMLDivElement>) {
+  const row = e.currentTarget
+  delete row.dataset.magnify
+  for (const el of row.children as HTMLCollectionOf<HTMLElement>) el.style.setProperty('--mag', '0')
+}
+
 export function PenTray() {
   const tray = useDraw((s) => s.tray)
   const face = useDraw((s) => s.trayFace)
@@ -693,7 +720,7 @@ export function PenTray() {
         className="dw-panel"
         data-active={face === 'tools' && !collapsed ? '' : undefined}
       >
-        <div className="dw-seated">
+        <div className="dw-seated" onPointerMove={magnify} onPointerLeave={unmagnify}>
           {visiblePens.map((id) => {
             const spec = PENS[id]
             const on = tool === 'freedraw' && pen === id
